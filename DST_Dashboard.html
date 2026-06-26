@@ -236,7 +236,7 @@ code,
     <span id="last-sync" style="font-size:11px;opacity:.6;display:none"></span>
     <button class="hdr-btn" onclick="openPrintModal()">⎙ Summary Report</button>
     <button class="hdr-btn" onclick="refreshData()">↺ Refresh</button>
-    <button class="hdr-btn" onclick="openConfig()">⚙ Configure</button>
+    <button class="hdr-btn" onclick="openAdminConfig()" title="Admin only">⚙</button>
   </div>
 </div>
 
@@ -391,8 +391,17 @@ code,
 
 <script>
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// ADMIN SETUP — replace the three placeholders below with your actual values
+// before uploading to GitHub. Do not share these values publicly.
+// ═══════════════════════════════════════════════════════════════════════════════
+const SHEET_ID   = '1Q1dQ5ytckEy37RGxrkHKV_poOS_-rrpKSiFefxdwcTo';
+const API_KEY    = 'AIzaSyDZZ1wsux1IZn1hwtmY7ZrNrUU_OoglpEg';
+const CLIENT_ID  = '840458562097-tutc4q1tbqenmrjildvedrljl9dn6ts5.apps.googleusercontent.com';
+// ═══════════════════════════════════════════════════════════════════════════════
+
 const CFG_KEY = 'dst_dashboard_cfg';
-let cfg = {};
+let cfg = { sheetId: SHEET_ID, apiKey: API_KEY, clientId: CLIENT_ID };
 let allCases = [];
 let allDocs = [];
 let allFlags = [];
@@ -464,11 +473,6 @@ function statusBadge(status) {
 
 // ─── GOOGLE SHEETS API ────────────────────────────────────────────────────────
 function initGoogleApi() {
-  if (!cfg.apiKey || !cfg.clientId || !cfg.sheetId) {
-    document.getElementById('loading').style.display = 'none';
-    openConfig();
-    return;
-  }
   // Load GIS
   const gisScript = document.createElement('script');
   gisScript.src = 'https://accounts.google.com/gsi/client';
@@ -1049,7 +1053,7 @@ function renderManage(c) {
 // ─── WRITE OPERATIONS ─────────────────────────────────────────────────────────
 function ensureAuth(callback) {
   if (accessToken) { callback(); return; }
-  if (!tokenClient) { toast('Configure credentials first.'); openConfig(); return; }
+  if (!tokenClient) { toast('Connecting to Google — please wait a moment and try again.'); return; }
   tokenClient.requestAccessToken();
   // callback will be triggered from initOAuth callback — for now just toast
   toast('Sign in with Google to make changes.');
@@ -1202,15 +1206,18 @@ window.markDocSent = markDocSent;
 function openConfig() { document.getElementById('config-modal').classList.add('visible'); }
 function closeConfig() { document.getElementById('config-modal').classList.remove('visible'); }
 function saveConfig() {
-  cfg.sheetId = document.getElementById('cfg-sheet-id').value.trim();
-  cfg.apiKey = document.getElementById('cfg-api-key').value.trim();
-  cfg.clientId = document.getElementById('cfg-client-id').value.trim();
+  // If admin entered new credentials, update them
+  const newKey = document.getElementById('cfg-api-key').value.trim();
+  const newClient = document.getElementById('cfg-client-id').value.trim();
+  const newSheet = document.getElementById('cfg-sheet-id').value.trim();
+  if (newKey) cfg.apiKey = newKey;
+  if (newClient) cfg.clientId = newClient;
+  if (newSheet) cfg.sheetId = newSheet;
   cfg.userName = document.getElementById('cfg-user-name').value.trim();
   cfg.userRole = document.getElementById('cfg-user-role').value;
   saveCfgToStorage();
   closeConfig();
-  document.getElementById('loading').style.display = 'flex';
-  initGoogleApi();
+  toast('Settings saved.');
 }
 
 // ─── PRINT REPORT ─────────────────────────────────────────────────────────────
@@ -1282,23 +1289,46 @@ function renderAll() {
 }
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
+// Load any locally stored user preferences (name/role only)
+function loadCfg() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+    // Only carry over user name and role from localStorage — credentials are hardcoded
+    if (stored.userName) cfg.userName = stored.userName;
+    if (stored.userRole) cfg.userRole = stored.userRole;
+  } catch(e) {}
+}
 loadCfg();
 
-// Pre-fill config modal if values exist
+// Admin config — opens the modal for credential updates (admin use only)
+function openAdminConfig() {
+  document.getElementById('cfg-sheet-id').value = cfg.sheetId || SHEET_ID;
+  document.getElementById('cfg-api-key').value = '';
+  document.getElementById('cfg-client-id').value = '';
+  document.getElementById('cfg-user-name').value = cfg.userName || '';
+  document.getElementById('cfg-user-role').value = cfg.userRole || 'RD';
+  document.getElementById('config-modal').classList.add('visible');
+}
+
+// User identity modal — for non-admin users to set their name/role for notes
 window.addEventListener('DOMContentLoaded', () => {
-  if (cfg.sheetId) document.getElementById('cfg-sheet-id').value = cfg.sheetId;
-  if (cfg.apiKey) document.getElementById('cfg-api-key').value = cfg.apiKey;
-  if (cfg.clientId) document.getElementById('cfg-client-id').value = cfg.clientId;
-  if (cfg.userName) document.getElementById('cfg-user-name').value = cfg.userName;
-  if (cfg.userRole) document.getElementById('cfg-user-role').value = cfg.userRole;
+  // Check if user has set their name — if not, show a simplified prompt
+  if (!cfg.userName) {
+    setTimeout(() => {
+      const name = prompt('Welcome to the DST Southern Region Dashboard.\n\nPlease enter your name (used for case notes and activity log):');
+      if (name && name.trim()) {
+        cfg.userName = name.trim();
+        const role = prompt('Select your role:\n1. Regional Director\n2. State Coordinator\n3. Investigation Lead\n4. Regional Staff\n\nEnter number:');
+        const roles = {'1':'RD','2':'Coordinator','3':'Investigator','4':'Staff'};
+        cfg.userRole = roles[role] || 'Staff';
+        saveCfgToStorage();
+      }
+    }, 1500);
+  }
 });
 
-if (cfg.apiKey && cfg.clientId && cfg.sheetId) {
-  initGoogleApi();
-} else {
-  document.getElementById('loading').style.display = 'none';
-  openConfig();
-}
+// Always auto-connect on load
+initGoogleApi();
 </script>
 </body>
 </html>
