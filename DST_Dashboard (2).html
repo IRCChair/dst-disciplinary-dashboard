@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DST Southern Region — Disciplinary Case Dashboard</title>
+<style>
+/* ─── RESET & BASE ─────────────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:system-ui,-apple-system,sans-serif;background:#F5F2EF;color:#4A4A4A;font-size:14px}
+:root{
+  --crimson:#8B1A1A;--wine:#5C0F0F;--ivory:#F5F2EF;--gold:#C9A84C;
+  --green:#2D6B3A;--slate:#4A4A4A;--border:#E8E0E0;--card:#FFFFFF;
+  --flag-red:#FDF0F0;--flag-gold:#FFFBEA;--flag-green:#EFF8EE;
+}
+button{cursor:pointer;font-family:inherit}
+input,select,textarea{font-family:inherit}
+code,
+.mono{font-family:'SF Mono','Fira Code','Consolas',monospace;font-size:12px}
+
+/* ─── LOADING ──────────────────────────────────────────────────────────────── */
+#loading{position:fixed;inset:0;background:#F5F2EF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9999}
+.spin{width:36px;height:36px;border:3px solid #E8E0E0;border-top-color:#8B1A1A;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ─── HEADER ───────────────────────────────────────────────────────────────── */
+#header{background:var(--wine);color:#fff;padding:12px 24px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.header-left .title{font-size:16px;font-weight:700;letter-spacing:.02em}
+.header-left .subtitle{font-size:11px;opacity:.7;margin-top:2px;letter-spacing:.04em;text-transform:uppercase}
+.header-right{display:flex;gap:10px;align-items:center}
+.status-pill{font-size:11px;padding:3px 10px;border-radius:10px;font-weight:600;letter-spacing:.03em}
+.status-pill.connected{background:rgba(45,107,58,.4);color:#90EE90;border:1px solid rgba(144,238,144,.3)}
+.status-pill.disconnected{background:rgba(139,26,26,.4);color:#FFB3B3;border:1px solid rgba(255,179,179,.3)}
+.hdr-btn{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:5px 12px;font-size:12px;font-weight:500}
+.hdr-btn:hover{background:rgba(255,255,255,.2)}
+
+/* ─── ALERT STRIP ──────────────────────────────────────────────────────────── */
+#alert-strip{display:none;background:#5C0F0F;color:#fff;padding:8px 24px;border-bottom:1px solid rgba(255,255,255,.1)}
+#alert-strip.visible{display:block}
+.alert-inner{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.alert-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:4px 10px;font-size:12px;font-weight:500}
+.alert-chip.overdue{background:rgba(201,168,76,.2);border-color:rgba(201,168,76,.4);color:#FFE08A}
+.alert-chip.warn{background:rgba(255,255,255,.1);color:#FFD0D0}
+.alert-dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+
+/* ─── SUMMARY STATS ────────────────────────────────────────────────────────── */
+#stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:16px 24px;background:#fff;border-bottom:1px solid var(--border)}
+.stat-card{padding:12px 14px;background:var(--ivory);border-radius:8px;border:1px solid var(--border);text-align:center}
+.stat-card .num{font-size:26px;font-weight:700;color:var(--crimson);line-height:1;font-family:'SF Mono','Consolas',monospace}
+.stat-card .lbl{font-size:10px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.stat-card.highlight{background:var(--flag-red);border-color:#D4AAAA}
+.stat-card.highlight .num{color:var(--wine)}
+
+/* ─── MAIN LAYOUT ──────────────────────────────────────────────────────────── */
+#main{display:flex;height:calc(100vh - 50px - 42px);overflow:hidden}
+#main.with-alerts{height:calc(100vh - 50px - 42px - 40px)}
+
+/* ─── LEFT PANEL ───────────────────────────────────────────────────────────── */
+#left-panel{width:62%;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.panel-toolbar{padding:10px 16px;background:#fff;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.filter-select{border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;background:#fff;color:var(--slate)}
+.filter-input{border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:12px;flex:1;min-width:140px}
+.tab-row{display:flex;border-bottom:1px solid var(--border);background:#fff}
+.tab-btn{padding:10px 16px;font-size:12px;font-weight:600;color:#888;border:none;background:none;border-bottom:2px solid transparent;letter-spacing:.03em;text-transform:uppercase}
+.tab-btn.active{color:var(--crimson);border-bottom-color:var(--crimson)}
+#cases-list{flex:1;overflow-y:auto;padding:10px}
+
+/* ─── CASE ROW ─────────────────────────────────────────────────────────────── */
+.case-row{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.case-row:hover{border-color:#C0A0A0;box-shadow:0 2px 8px rgba(139,26,26,.08)}
+.case-row.selected{border-color:var(--crimson);box-shadow:0 0 0 2px rgba(139,26,26,.12)}
+.case-row.flagged{border-left:3px solid var(--crimson)}
+.case-row.warn{border-left:3px solid var(--gold)}
+.case-row-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.case-id{font-family:'SF Mono','Consolas',monospace;font-size:12px;font-weight:700;color:var(--crimson)}
+.case-status-badge{font-size:10px;font-weight:600;padding:2px 8px;border-radius:8px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.badge-allegation{background:#EEF2FF;color:#3730A3}
+.badge-cd{background:#FEF3C7;color:#92400E}
+.badge-investigating{background:#DBEAFE;color:#1E40AF}
+.badge-complete{background:#D1FAE5;color:#065F46}
+.badge-sanction{background:#FDE8E8;color:#9B1C1C}
+.badge-passed{background:#F3E8FF;color:#6B21A8}
+.badge-lifted{background:#ECFDF5;color:#065F46}
+.badge-dismissed{background:#F3F4F6;color:#6B7280}
+.badge-referred{background:#FFF7ED;color:#9A3412}
+.case-chapter{font-size:13px;font-weight:600;color:var(--slate);margin-bottom:2px}
+.case-meta{font-size:11px;color:#888;display:flex;gap:12px;flex-wrap:wrap}
+.case-meta span{display:flex;align-items:center;gap:3px}
+
+/* ─── TIMELINE BAR (signature element) ────────────────────────────────────── */
+.timeline-bar-wrap{margin-top:8px}
+.timeline-bar-label{display:flex;justify-content:space-between;font-size:10px;color:#aaa;margin-bottom:3px}
+.timeline-track{height:5px;background:#F0EAEA;border-radius:3px;overflow:hidden;position:relative}
+.timeline-fill{height:100%;border-radius:3px;transition:width .3s}
+.timeline-fill.safe{background:var(--green)}
+.timeline-fill.warn{background:var(--gold)}
+.timeline-fill.danger{background:var(--crimson)}
+.timeline-fill.closed{background:#ccc}
+.timeline-marker{position:absolute;top:-2px;width:2px;height:9px;background:var(--gold);border-radius:1px}
+
+/* ─── RIGHT PANEL (detail drawer) ─────────────────────────────────────────── */
+#right-panel{width:38%;display:flex;flex-direction:column;overflow:hidden;background:var(--ivory)}
+#detail-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#bbb;gap:10px}
+#detail-empty .icon{font-size:36px}
+#detail-content{display:none;flex-direction:column;height:100%;overflow:hidden}
+#detail-content.visible{display:flex}
+.detail-header{padding:14px 16px;background:var(--crimson);color:#fff}
+.detail-header .case-id-lg{font-family:'SF Mono','Consolas',monospace;font-size:14px;font-weight:700;opacity:.85}
+.detail-header .case-title{font-size:15px;font-weight:600;margin:2px 0 6px}
+.detail-tabs{display:flex;background:#fff;border-bottom:1px solid var(--border)}
+.detail-tab{padding:8px 14px;font-size:11px;font-weight:600;color:#888;border:none;background:none;border-bottom:2px solid transparent;text-transform:uppercase;letter-spacing:.04em}
+.detail-tab.active{color:var(--crimson);border-bottom-color:var(--crimson)}
+.detail-body{flex:1;overflow-y:auto;padding:14px}
+
+/* ─── DETAIL SECTIONS ──────────────────────────────────────────────────────── */
+.detail-section{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px}
+.detail-section-title{font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.detail-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;font-size:12px}
+.detail-row .dk{color:#888;flex-shrink:0;margin-right:8px}
+.detail-row .dv{font-weight:500;color:var(--slate);text-align:right;word-break:break-word}
+.detail-row .dv.mono{font-size:11px}
+
+/* ─── DEADLINE DISPLAY ─────────────────────────────────────────────────────── */
+.deadline-block{padding:10px;border-radius:6px;margin-bottom:6px;font-size:12px}
+.deadline-block.safe{background:var(--flag-green);border:1px solid #8BC48A}
+.deadline-block.warn{background:var(--flag-gold);border:1px solid #D4AA47}
+.deadline-block.danger{background:var(--flag-red);border:1px solid #D4AAAA}
+.deadline-block.done{background:#F3F4F6;border:1px solid #E5E7EB}
+.deadline-block .dl-label{font-weight:600;margin-bottom:2px}
+.deadline-block .dl-date{font-family:'SF Mono','Consolas',monospace;font-size:11px;opacity:.8}
+.deadline-block .dl-remaining{font-size:11px;margin-top:2px;font-weight:500}
+
+/* ─── DOCUMENTS TABLE ──────────────────────────────────────────────────────── */
+.doc-row{padding:8px 10px;border-radius:6px;margin-bottom:4px;background:var(--ivory);border:1px solid var(--border);font-size:12px}
+.doc-row-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.doc-type-tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;background:#EEF2FF;color:#3730A3;text-transform:uppercase;letter-spacing:.04em}
+.doc-status-tag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px}
+.doc-status-tag.draft{background:#FEF3C7;color:#92400E}
+.doc-status-tag.sent{background:#D1FAE5;color:#065F46}
+.doc-subject{color:var(--slate);font-weight:500}
+.doc-date{color:#888;font-size:11px}
+.mark-sent-btn{font-size:11px;padding:2px 8px;background:#fff;border:1px solid var(--border);border-radius:4px;color:var(--crimson);font-weight:600}
+.mark-sent-btn:hover{background:var(--flag-red)}
+
+/* ─── NOTES ────────────────────────────────────────────────────────────────── */
+.note-item{padding:8px 10px;border-radius:6px;background:var(--ivory);border:1px solid var(--border);margin-bottom:6px;font-size:12px}
+.note-meta{font-size:10px;color:#888;margin-bottom:4px;display:flex;gap:8px}
+.note-text{color:var(--slate);line-height:1.5}
+.note-input-wrap{margin-top:8px}
+.note-input-wrap textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px;font-size:12px;resize:vertical;line-height:1.5}
+.note-input-wrap .note-controls{display:flex;gap:8px;margin-top:6px;align-items:center}
+.note-input-wrap select{border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:11px}
+.save-note-btn{background:var(--crimson);color:#fff;border:none;border-radius:6px;padding:5px 14px;font-size:12px;font-weight:600}
+
+/* ─── STATUS UPDATE ────────────────────────────────────────────────────────── */
+.status-update-wrap{margin-top:4px}
+.status-select{width:100%;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;margin-bottom:6px}
+.update-status-btn{width:100%;background:var(--crimson);color:#fff;border:none;border-radius:6px;padding:7px;font-size:12px;font-weight:600}
+.terminal-reason-input{width:100%;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;margin-bottom:6px}
+
+/* ─── REPORT RECEIVED ──────────────────────────────────────────────────────── */
+.report-date-wrap{display:flex;gap:8px;align-items:center;margin-top:4px}
+.report-date-wrap input{flex:1;border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px}
+.report-date-btn{background:var(--crimson);color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:600;white-space:nowrap}
+
+/* ─── CHARTS PANEL ─────────────────────────────────────────────────────────── */
+#charts-panel{padding:16px 24px;border-top:1px solid var(--border);background:#fff;display:none}
+#charts-panel.visible{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.chart-card{background:var(--ivory);border:1px solid var(--border);border-radius:8px;padding:14px}
+.chart-title{font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.bar-chart{display:flex;flex-direction:column;gap:5px}
+.bar-row{display:flex;align-items:center;gap:8px;font-size:11px}
+.bar-label{width:100px;text-align:right;color:#666;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{flex:1;height:14px;background:#E8E0E0;border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;background:var(--crimson);border-radius:3px;transition:width .4s}
+.bar-val{width:24px;text-align:left;color:var(--slate);font-weight:600;flex-shrink:0}
+
+/* ─── CONFIG MODAL ─────────────────────────────────────────────────────────── */
+#config-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center}
+#config-modal.visible{display:flex}
+.config-box{background:#fff;border-radius:12px;padding:24px;max-width:500px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+.config-box h2{color:var(--crimson);font-size:17px;margin-bottom:4px}
+.config-box p{font-size:12px;color:#888;margin-bottom:16px;line-height:1.5}
+.config-field{margin-bottom:12px}
+.config-field label{display:block;font-size:11px;font-weight:600;color:#666;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.config-field input{width:100%;border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px}
+.config-actions{display:flex;gap:8px;margin-top:16px}
+.config-save{flex:1;background:var(--crimson);color:#fff;border:none;border-radius:6px;padding:9px;font-size:13px;font-weight:600}
+.config-cancel{background:#fff;border:1px solid var(--border);border-radius:6px;padding:9px 16px;font-size:13px;color:#666}
+.config-note{font-size:11px;color:#888;margin-top:10px;padding:8px;background:var(--ivory);border-radius:6px;line-height:1.5}
+
+/* ─── PRINT REPORT ─────────────────────────────────────────────────────────── */
+#print-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center}
+#print-modal.visible{display:flex}
+.print-box{background:#fff;border-radius:12px;padding:24px;max-width:440px;width:90%}
+.print-box h2{color:var(--crimson);font-size:16px;margin-bottom:12px}
+.print-field{margin-bottom:10px}
+.print-field label{display:block;font-size:11px;font-weight:600;color:#666;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.print-field input,.print-field select{width:100%;border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:13px}
+.print-actions{display:flex;gap:8px;margin-top:14px}
+.print-go{flex:1;background:var(--crimson);color:#fff;border:none;border-radius:6px;padding:8px;font-size:13px;font-weight:600}
+.print-cancel{background:#fff;border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:13px;color:#666}
+
+/* ─── EMPTY STATE ──────────────────────────────────────────────────────────── */
+.empty-state{text-align:center;padding:40px 20px;color:#bbb}
+.empty-state .icon{font-size:32px;margin-bottom:10px}
+.empty-state p{font-size:13px}
+
+/* ─── TOAST ────────────────────────────────────────────────────────────────── */
+#toast{position:fixed;bottom:20px;right:20px;background:#333;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:999;pointer-events:none}
+#toast.show{opacity:1}
+
+@media print{
+  #header,#alert-strip,#left-panel,#right-panel,#charts-panel,#config-modal,#print-modal,#toast{display:none!important}
+  #print-output{display:block!important}
+}
+#print-output{display:none}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spin"></div>
+  <div style="color:#8B1A1A;font-size:17px;font-weight:600">DST Southern Region</div>
+  <div style="color:#888;font-size:12px">Loading Disciplinary Dashboard…</div>
+</div>
+
+<!-- HEADER -->
+<div id="header">
+  <div class="header-left">
+    <div class="title">Delta Sigma Theta Sorority, Inc. — Southern Region</div>
+    <div class="subtitle">Disciplinary Case Management Dashboard</div>
+  </div>
+  <div class="header-right">
+    <span id="sheet-status" class="status-pill disconnected">● Not Connected</span>
+    <span id="last-sync" style="font-size:11px;opacity:.6;display:none"></span>
+    <button class="hdr-btn" onclick="openPrintModal()">⎙ Summary Report</button>
+    <button class="hdr-btn" onclick="refreshData()">↺ Refresh</button>
+    <button class="hdr-btn" onclick="openAdminConfig()" title="Admin only">⚙</button>
+  </div>
+</div>
+
+<!-- ALERT STRIP -->
+<div id="alert-strip">
+  <div class="alert-inner" id="alert-chips"></div>
+</div>
+
+<!-- STATS ROW -->
+<div id="stats-row">
+  <div class="stat-card highlight"><div class="num" id="s-open">—</div><div class="lbl">Open Cases</div></div>
+  <div class="stat-card"><div class="num" id="s-total">—</div><div class="lbl">Total Cases</div></div>
+  <div class="stat-card"><div class="num" id="s-alleg">—</div><div class="lbl">Allegations</div></div>
+  <div class="stat-card"><div class="num" id="s-cd">—</div><div class="lbl">C&Ds Issued</div></div>
+  <div class="stat-card"><div class="num" id="s-prob">—</div><div class="lbl">Probations</div></div>
+  <div class="stat-card"><div class="num" id="s-sanc">—</div><div class="lbl">Sanctions</div></div>
+  <div class="stat-card"><div class="num" id="s-lift">—</div><div class="lbl">C&D Lifts</div></div>
+  <div class="stat-card"><div class="num" id="s-closed">—</div><div class="lbl">Closed</div></div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- LEFT PANEL -->
+  <div id="left-panel">
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('cases',this)">Cases</button>
+      <button class="tab-btn" onclick="switchTab('documents',this)">Documents</button>
+      <button class="tab-btn" onclick="switchTab('flags',this)">Flags</button>
+      <button class="tab-btn" onclick="switchTab('bystate',this)">By State</button>
+    </div>
+    <div class="panel-toolbar">
+      <input class="filter-input" id="search-input" placeholder="Search case ID, chapter, name…" oninput="applyFilters()">
+      <select class="filter-select" id="filter-state" onchange="applyFilters()">
+        <option value="">All States</option>
+        <option>Mississippi</option><option>Alabama</option><option>Tennessee</option>
+        <option>Bahamas</option><option>Florida (North)</option><option>Florida (South)</option>
+        <option>Georgia (North)</option><option>Georgia (South)</option>
+      </select>
+      <select class="filter-select" id="filter-status" onchange="applyFilters()">
+        <option value="">All Statuses</option>
+        <option>Allegation Received</option>
+        <option>C&D Issued</option>
+        <option>Under Investigation</option>
+        <option>Investigation Complete</option>
+        <option>Sanction Recommended</option>
+        <option>Passed to National</option>
+        <option>C&D Lifted</option>
+        <option>Dismissed</option>
+        <option>Referred to National</option>
+      </select>
+    </div>
+    <div id="cases-list"></div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-panel">
+    <div id="detail-empty">
+      <div class="icon">📋</div>
+      <p style="font-size:13px;color:#aaa">Select a case to view details</p>
+    </div>
+    <div id="detail-content">
+      <div class="detail-header">
+        <div class="case-id-lg" id="d-case-id"></div>
+        <div class="case-title" id="d-case-title"></div>
+        <div id="d-status-badge"></div>
+      </div>
+      <div class="detail-tabs">
+        <button class="detail-tab active" onclick="switchDetailTab('overview',this)">Overview</button>
+        <button class="detail-tab" onclick="switchDetailTab('timeline',this)">Timeline</button>
+        <button class="detail-tab" onclick="switchDetailTab('documents',this)">Documents</button>
+        <button class="detail-tab" onclick="switchDetailTab('notes',this)">Notes</button>
+        <button class="detail-tab" onclick="switchDetailTab('manage',this)">Manage</button>
+      </div>
+      <div class="detail-body" id="detail-body"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CONFIG MODAL -->
+<div id="config-modal">
+  <div class="config-box">
+    <h2>Dashboard Configuration</h2>
+    <p>Enter your Google Sheets credentials to connect the dashboard to your case data. These are stored locally in your browser only.</p>
+    <div class="config-field">
+      <label>Google Sheet ID</label>
+      <input id="cfg-sheet-id" placeholder="1Q1dQ5ytckEy37RGx…" value="1Q1dQ5ytckEy37RGxrkHKV_poOS_-rrpKSiFefxdwcTo"/>
+    </div>
+    <div class="config-field">
+      <label>API Key</label>
+      <input id="cfg-api-key" placeholder="AIza…" type="password"/>
+    </div>
+    <div class="config-field">
+      <label>OAuth Client ID</label>
+      <input id="cfg-client-id" placeholder="840458562097-….apps.googleusercontent.com" type="password"/>
+    </div>
+    <div class="config-field">
+      <label>Your Name (for notes / audit log)</label>
+      <input id="cfg-user-name" placeholder="e.g. Jenn Smith"/>
+    </div>
+    <div class="config-field">
+      <label>Your Role</label>
+      <select id="cfg-user-role" style="width:100%;border:1px solid #E8E0E0;border-radius:6px;padding:7px 10px;font-size:13px">
+        <option value="RD">Regional Director</option>
+        <option value="Coordinator">State Coordinator</option>
+        <option value="Investigator">Investigation Lead</option>
+        <option value="Staff">Regional Staff</option>
+      </select>
+    </div>
+    <div class="config-note">⚠ Your API key and Client ID are stored only in this browser's localStorage and never transmitted anywhere except Google's servers. Do not share this file with credentials pre-filled.</div>
+    <div class="config-actions">
+      <button class="config-save" onclick="saveConfig()">Save & Connect</button>
+      <button class="config-cancel" onclick="closeConfig()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT MODAL -->
+<div id="print-modal">
+  <div class="print-box">
+    <h2>Generate Summary Report</h2>
+    <div class="print-field">
+      <label>Date Range — From</label>
+      <input type="date" id="print-from"/>
+    </div>
+    <div class="print-field">
+      <label>Date Range — To</label>
+      <input type="date" id="print-to"/>
+    </div>
+    <div class="print-field">
+      <label>Filter by State (optional)</label>
+      <select id="print-state">
+        <option value="">All States — Full Region</option>
+        <option>Mississippi</option><option>Alabama</option><option>Tennessee</option>
+        <option>Bahamas</option><option>Florida (North)</option><option>Florida (South)</option>
+        <option>Georgia (North)</option><option>Georgia (South)</option>
+      </select>
+    </div>
+    <div class="print-actions">
+      <button class="print-go" onclick="generatePrintReport()">Generate & Print</button>
+      <button class="print-cancel" onclick="closePrintModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT OUTPUT (hidden, shown on print) -->
+<div id="print-output"></div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// ADMIN SETUP — replace the three placeholders below with your actual values
+// before uploading to GitHub. Do not share these values publicly.
+// ═══════════════════════════════════════════════════════════════════════════════
+const SHEET_ID   = '1Q1dQ5ytckEy37RGxrkHKV_poOS_-rrpKSiFefxdwcTo';
+const API_KEY    = 'AIzaSyDZZ1wsux1IZn1hwtmY7ZrNrUU_OoglpEg';
+const CLIENT_ID  = '840458562097-tutc4q1tbqenmrjildvedrljl9dn6ts5.apps.googleusercontent.com';
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const CFG_KEY = 'dst_dashboard_cfg';
+let cfg = { sheetId: SHEET_ID, apiKey: API_KEY, clientId: CLIENT_ID };
+let allCases = [];
+let allDocs = [];
+let allFlags = [];
+let allNotes = [];
+let filteredCases = [];
+let selectedCaseId = null;
+let currentTab = 'cases';
+let currentDetailTab = 'overview';
+let isSignedIn = false;
+let tokenClient = null;
+let accessToken = null;
+
+function loadCfg() {
+  try { cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch(e) { cfg = {}; }
+}
+function saveCfgToStorage() {
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+}
+
+// ─── UTILITIES ────────────────────────────────────────────────────────────────
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + (iso.includes('T') ? '' : 'T12:00:00'));
+  return d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+}
+
+function daysFromToday(iso) {
+  if (!iso) return null;
+  const d = new Date(iso + 'T12:00:00');
+  const today = new Date(); today.setHours(12,0,0,0);
+  return Math.round((d - today) / 86400000);
+}
+
+function daysSince(iso) {
+  if (!iso) return null;
+  const d = new Date(iso + 'T12:00:00');
+  const today = new Date(); today.setHours(12,0,0,0);
+  return Math.round((today - d) / 86400000);
+}
+
+function pct(a, b) { return b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0; }
+
+function toast(msg, duration=3000) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), duration);
+}
+
+const TERMINAL = ['Passed to National','C&D Lifted','Dismissed','Referred to National'];
+function isClosed(status) { return TERMINAL.includes(status); }
+
+const STATUS_BADGE = {
+  'Allegation Received': 'badge-allegation',
+  'C&D Issued': 'badge-cd',
+  'Under Investigation': 'badge-investigating',
+  'Investigation Complete': 'badge-complete',
+  'Sanction Recommended': 'badge-sanction',
+  'Passed to National': 'badge-passed',
+  'C&D Lifted': 'badge-lifted',
+  'Dismissed': 'badge-dismissed',
+  'Referred to National': 'badge-referred',
+};
+
+function statusBadge(status) {
+  const cls = STATUS_BADGE[status] || '';
+  return '<span class="case-status-badge ' + cls + '">' + (status || '—') + '</span>';
+}
+
+// ─── GOOGLE SHEETS API ────────────────────────────────────────────────────────
+function initGoogleApi() {
+  // Load GIS
+  const gisScript = document.createElement('script');
+  gisScript.src = 'https://accounts.google.com/gsi/client';
+  gisScript.onload = () => initOAuth();
+  document.head.appendChild(gisScript);
+}
+
+function initOAuth() {
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: cfg.clientId,
+    scope: 'https://www.googleapis.com/auth/spreadsheets',
+    callback: (resp) => {
+      if (resp.error) { toast('Auth error: ' + resp.error); return; }
+      accessToken = resp.access_token;
+      isSignedIn = true;
+      updateSheetStatus(true);
+      fetchAllData();
+    },
+  });
+  // Try silent token first, then fetch
+  fetchAllData();
+}
+
+async function sheetsGet(range) {
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + cfg.sheetId +
+    '/values/' + encodeURIComponent(range) + '?key=' + cfg.apiKey;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('Sheets read error ' + r.status);
+  const d = await r.json();
+  return d.values || [];
+}
+
+async function sheetsAppend(sheetName, values) {
+  if (!accessToken) { tokenClient.requestAccessToken(); return false; }
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + cfg.sheetId +
+    '/values/' + encodeURIComponent(sheetName + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS';
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values: [values] })
+  });
+  return r.ok;
+}
+
+async function sheetsUpdate(range, values) {
+  if (!accessToken) { tokenClient.requestAccessToken(); return false; }
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + cfg.sheetId +
+    '/values/' + encodeURIComponent(range) + '?valueInputOption=USER_ENTERED';
+  const r = await fetch(url, {
+    method: 'PUT',
+    headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values: [values] })
+  });
+  return r.ok;
+}
+
+function rowsToObjects(rows) {
+  if (!rows.length) return [];
+  const headers = rows[0];
+  return rows.slice(1).map((row, ri) => {
+    const obj = { _row: ri + 2 }; // 1-indexed, +1 for header row
+    headers.forEach((h, i) => { obj[h] = row[i] || ''; });
+    return obj;
+  });
+}
+
+async function fetchAllData() {
+  try {
+    const [casesRaw, docsRaw, flagsRaw, notesRaw] = await Promise.all([
+      sheetsGet('CASES!A:W'),
+      sheetsGet('DOCUMENTS!A:P'),
+      sheetsGet('TIMELINE_FLAGS!A:H'),
+      sheetsGet('CASE_NOTES!A:F'),
+    ]);
+    allCases = rowsToObjects(casesRaw);
+    allDocs = rowsToObjects(docsRaw);
+    allFlags = rowsToObjects(flagsRaw);
+    allNotes = rowsToObjects(notesRaw);
+    updateSheetStatus(true);
+    document.getElementById('last-sync').textContent = 'Last sync: ' + new Date().toLocaleTimeString();
+    document.getElementById('last-sync').style.display = 'inline';
+    renderAll();
+  } catch(e) {
+    updateSheetStatus(false);
+    toast('Could not read Sheet — check your API key and Sheet ID in Configure.');
+    renderAll();
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+  }
+}
+
+function updateSheetStatus(ok) {
+  const el = document.getElementById('sheet-status');
+  el.className = 'status-pill ' + (ok ? 'connected' : 'disconnected');
+  el.textContent = ok ? '● Connected' : '● Not Connected';
+}
+
+async function refreshData() {
+  document.getElementById('last-sync').textContent = 'Refreshing…';
+  await fetchAllData();
+}
+
+// ─── STATS ────────────────────────────────────────────────────────────────────
+function computeStats() {
+  const total = allCases.length;
+  const open = allCases.filter(c => !isClosed(c.status)).length;
+  // Count docs by type
+  const docCount = (type) => allDocs.filter(d => d.doc_type === type && d.doc_status === 'sent').length;
+  const draftCount = (type) => allDocs.filter(d => d.doc_type === type).length;
+  const allAlleg = allDocs.filter(d => d.doc_type === 'AllegationsReport').length;
+  const allCD = allDocs.filter(d => d.doc_type === 'CandD').length;
+  const allProb = allDocs.filter(d => d.doc_type === 'ProbationLetter').length;
+  const allSanc = allDocs.filter(d => d.doc_type === 'SanctionLetter').length;
+  const allLift = allDocs.filter(d => d.doc_type === 'CandDLift').length;
+  const closed = allCases.filter(c => isClosed(c.status)).length;
+
+  document.getElementById('s-open').textContent = open || '0';
+  document.getElementById('s-total').textContent = total || '0';
+  document.getElementById('s-alleg').textContent = allAlleg || '0';
+  document.getElementById('s-cd').textContent = allCD || '0';
+  document.getElementById('s-prob').textContent = allProb || '0';
+  document.getElementById('s-sanc').textContent = allSanc || '0';
+  document.getElementById('s-lift').textContent = allLift || '0';
+  document.getElementById('s-closed').textContent = closed || '0';
+}
+
+// ─── ALERTS ───────────────────────────────────────────────────────────────────
+function computeAlerts() {
+  const activeFlags = allFlags.filter(f => f.flag_status === 'active' || f.flag_status === '');
+  const strip = document.getElementById('alert-strip');
+  const chips = document.getElementById('alert-chips');
+
+  // Also compute from cases directly (flags may not be written yet)
+  const caseAlerts = [];
+  allCases.forEach(c => {
+    if (isClosed(c.status)) return;
+    const daysToOverall = daysFromToday(c.overall_deadline);
+    const daysToInv = daysFromToday(c.investigation_deadline);
+    const daysToNhq = daysFromToday(c.nhq_submission_deadline);
+
+    if (daysToNhq !== null && daysToNhq >= 0 && daysToNhq <= 2 && c.nhq_submitted !== 'TRUE' && c.nhq_submitted !== 'true' && c.nhq_submitted !== '1') {
+      caseAlerts.push({ type:'warn', label: c.case_id + ' — NHQ submission due in ' + daysToNhq + 'd' });
+    }
+    if (daysToInv !== null && daysToInv <= 3 && daysToInv >= 0 && !c.report_received_date) {
+      caseAlerts.push({ type:'warn', label: c.case_id + ' — Investigation due in ' + daysToInv + 'd' });
+    }
+    if (daysToInv !== null && daysToInv < 0 && !c.report_received_date) {
+      caseAlerts.push({ type:'overdue', label: c.case_id + ' — Investigation OVERDUE by ' + Math.abs(daysToInv) + 'd' });
+    }
+    if (daysToOverall !== null && daysToOverall <= 3 && daysToOverall >= 0) {
+      caseAlerts.push({ type:'warn', label: c.case_id + ' — 45-day deadline in ' + daysToOverall + 'd' });
+    }
+    if (daysToOverall !== null && daysToOverall < 0) {
+      caseAlerts.push({ type:'overdue', label: c.case_id + ' — 45-day deadline PASSED by ' + Math.abs(daysToOverall) + 'd' });
+    }
+  });
+
+  if (caseAlerts.length === 0) {
+    strip.classList.remove('visible');
+    return;
+  }
+  strip.classList.add('visible');
+  chips.innerHTML = '<span style="font-size:11px;font-weight:700;opacity:.7;margin-right:4px;text-transform:uppercase;letter-spacing:.06em">⚠ Active Alerts:</span>' +
+    caseAlerts.map(a =>
+      '<span class="alert-chip ' + a.type + '"><span class="alert-dot"></span>' + a.label + '</span>'
+    ).join('');
+}
+
+// ─── TIMELINE BAR RENDER ──────────────────────────────────────────────────────
+function renderTimelineBar(c) {
+  if (isClosed(c.status)) {
+    return '<div class="timeline-bar-wrap"><div class="timeline-bar-label"><span>Case closed</span></div>' +
+      '<div class="timeline-track"><div class="timeline-fill closed" style="width:100%"></div></div></div>';
+  }
+  if (!c.case_opened_date || !c.overall_deadline) return '';
+  const opened = new Date(c.case_opened_date + 'T12:00:00');
+  const deadline = new Date(c.overall_deadline + 'T12:00:00');
+  const total = Math.round((deadline - opened) / 86400000);
+  const elapsed = daysSince(c.case_opened_date);
+  if (elapsed === null || total <= 0) return '';
+  const pctElapsed = pct(Math.min(elapsed, total), total);
+  const fillClass = pctElapsed >= 90 ? 'danger' : pctElapsed >= 67 ? 'warn' : 'safe';
+  // 30-day marker
+  const markerPct = pct(30, total);
+  const daysLeft = Math.max(0, daysFromToday(c.overall_deadline));
+
+  return '<div class="timeline-bar-wrap">' +
+    '<div class="timeline-bar-label"><span>Day ' + elapsed + ' of ' + total + '</span><span>' + daysLeft + 'd remaining</span></div>' +
+    '<div class="timeline-track">' +
+    '<div class="timeline-fill ' + fillClass + '" style="width:' + pctElapsed + '%"></div>' +
+    '<div class="timeline-marker" style="left:' + markerPct + '%"></div>' +
+    '</div></div>';
+}
+
+// ─── CASE ROW RENDER ──────────────────────────────────────────────────────────
+function renderCaseRow(c) {
+  const daysToOverall = daysFromToday(c.overall_deadline);
+  const isFlagged = !isClosed(c.status) && daysToOverall !== null && daysToOverall <= 3;
+  const isWarn = !isClosed(c.status) && daysToOverall !== null && daysToOverall <= 10 && daysToOverall > 3;
+  const rowClass = 'case-row' + (c.case_id === selectedCaseId ? ' selected' : '') + (isFlagged ? ' flagged' : isWarn ? ' warn' : '');
+  const subjectStr = c.subject_type === 'Chapter' ? 'Chapter' : (c.subject_type || '');
+
+  return '<div class="' + rowClass + '" onclick="selectCase(\'' + c.case_id + '\')">' +
+    '<div class="case-row-top">' +
+    '<span class="case-id">' + (c.case_id || '—') + '</span>' +
+    statusBadge(c.status) +
+    '</div>' +
+    '<div class="case-chapter">' + (c.chapter_name || '—') + '</div>' +
+    '<div class="case-meta">' +
+    '<span>📍 ' + (c.state || '—') + '</span>' +
+    '<span>👤 ' + subjectStr + '</span>' +
+    (c.investigation_lead ? '<span>🔍 ' + c.investigation_lead + '</span>' : '<span style="color:#C00">⚠ No lead assigned</span>') +
+    '<span>📅 ' + fmtDate(c.case_opened_date) + '</span>' +
+    '</div>' +
+    renderTimelineBar(c) +
+    '</div>';
+}
+
+// ─── CASES LIST ───────────────────────────────────────────────────────────────
+function applyFilters() {
+  const q = (document.getElementById('search-input').value || '').toLowerCase();
+  const state = document.getElementById('filter-state').value;
+  const status = document.getElementById('filter-status').value;
+
+  filteredCases = allCases.filter(c => {
+    if (state && c.state !== state) return false;
+    if (status && c.status !== status) return false;
+    if (q) {
+      const haystack = (c.case_id + c.chapter_name + c.allegations_summary + c.investigation_lead).toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+  renderCasesList();
+}
+
+function renderCasesList() {
+  const el = document.getElementById('cases-list');
+  if (currentTab !== 'cases') return;
+  if (!filteredCases.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📂</div><p>' +
+      (allCases.length === 0 ? 'No cases found. Generate an Allegations Report in the Letter Generator to open a case.' : 'No cases match the current filters.') +
+      '</p></div>';
+    return;
+  }
+  // Sort: open cases first, then by days remaining ascending (most urgent first)
+  const sorted = [...filteredCases].sort((a, b) => {
+    const aClosed = isClosed(a.status) ? 1 : 0;
+    const bClosed = isClosed(b.status) ? 1 : 0;
+    if (aClosed !== bClosed) return aClosed - bClosed;
+    const da = daysFromToday(a.overall_deadline) ?? 999;
+    const db = daysFromToday(b.overall_deadline) ?? 999;
+    return da - db;
+  });
+  el.innerHTML = sorted.map(renderCaseRow).join('');
+}
+
+// ─── DOCUMENTS TAB ────────────────────────────────────────────────────────────
+function renderDocumentsTab() {
+  const el = document.getElementById('cases-list');
+  const q = (document.getElementById('search-input').value || '').toLowerCase();
+  const state = document.getElementById('filter-state').value;
+  let docs = allDocs.filter(d => {
+    if (state && d.state !== state) return false;
+    if (q) {
+      const h = (d.case_id + d.subject_name + d.chapter_name + d.doc_type).toLowerCase();
+      if (!h.includes(q)) return false;
+    }
+    return true;
+  });
+  // Sort by generated_date desc
+  docs = docs.sort((a,b) => (b.generated_date || '').localeCompare(a.generated_date || ''));
+  if (!docs.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📄</div><p>No documents found.</p></div>'; return; }
+  el.innerHTML = docs.map(d =>
+    '<div class="doc-row">' +
+    '<div class="doc-row-top">' +
+    '<span class="doc-type-tag">' + (d.doc_type||'—') + '</span>' +
+    '<span class="doc-status-tag ' + (d.doc_status||'draft') + '">' + (d.doc_status||'draft') + '</span>' +
+    '</div>' +
+    '<div class="doc-subject">' + (d.subject_name||'—') + ' — <span class="mono">' + (d.case_id||'') + '</span></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">' +
+    '<span class="doc-date">' + fmtDate(d.generated_date) + ' · ' + (d.generated_by||'') + '</span>' +
+    (d.doc_status !== 'sent' ? '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '') +
+    '</div></div>'
+  ).join('');
+}
+
+// ─── FLAGS TAB ────────────────────────────────────────────────────────────────
+function renderFlagsTab() {
+  const el = document.getElementById('cases-list');
+  // Compute live flags from cases
+  const liveFlags = [];
+  allCases.forEach(c => {
+    if (isClosed(c.status)) return;
+    const checks = [
+      { field: 'nhq_submission_deadline', label: 'NHQ Submission Due', extra: () => c.nhq_submitted === 'TRUE' || c.nhq_submitted === 'true' || c.nhq_submitted === '1' },
+      { field: 'investigation_deadline', label: 'Investigation Team Deadline', extra: () => !!c.report_received_date },
+      { field: 'overall_deadline', label: '45-Day Hard Deadline' },
+    ];
+    checks.forEach(ck => {
+      if (ck.extra && ck.extra()) return;
+      const days = daysFromToday(c[ck.field]);
+      if (days === null) return;
+      let urgency = 'normal';
+      if (days < 0) urgency = 'overdue';
+      else if (days <= 3) urgency = 'critical';
+      else if (days <= 10) urgency = 'warn';
+      else return; // not flagging things more than 10 days out in the flags tab
+      liveFlags.push({ case_id: c.case_id, chapter: c.chapter_name, state: c.state, label: ck.label, days, urgency, deadline: c[ck.field] });
+    });
+  });
+  if (!liveFlags.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">✅</div><p>No active flags. All cases are within their deadlines.</p></div>';
+    return;
+  }
+  const sorted = liveFlags.sort((a,b) => a.days - b.days);
+  el.innerHTML = sorted.map(f => {
+    const color = f.urgency === 'overdue' ? '#FDF0F0' : f.urgency === 'critical' ? '#FFF8E0' : '#FFFBEA';
+    const border = f.urgency === 'overdue' ? '#D4AAAA' : '#D4AA47';
+    const daysLabel = f.days < 0 ? 'OVERDUE by ' + Math.abs(f.days) + ' days' : f.days === 0 ? 'DUE TODAY' : 'Due in ' + f.days + ' days';
+    return '<div style="background:' + color + ';border:1px solid ' + border + ';border-radius:8px;padding:12px 14px;margin-bottom:8px;cursor:pointer" onclick="selectCase(\'' + f.case_id + '\')">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+      '<span class="case-id">' + f.case_id + '</span>' +
+      '<span style="font-size:11px;font-weight:700;color:' + (f.urgency==='overdue'?'#9B1C1C':'#92400E') + '">' + daysLabel + '</span>' +
+      '</div>' +
+      '<div style="font-size:12px;font-weight:600;color:#333;margin-bottom:2px">' + f.label + '</div>' +
+      '<div style="font-size:11px;color:#888">' + f.chapter + ' · ' + f.state + ' · Deadline: ' + fmtDate(f.deadline) + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+// ─── BY STATE TAB ─────────────────────────────────────────────────────────────
+function renderByStateTab() {
+  const el = document.getElementById('cases-list');
+  const states = ['Mississippi','Alabama','Tennessee','Bahamas','Florida (North)','Florida (South)','Georgia (North)','Georgia (South)'];
+  const stateData = states.map(s => {
+    const cases = allCases.filter(c => c.state === s);
+    const open = cases.filter(c => !isClosed(c.status)).length;
+    const total = cases.length;
+    const docs = allDocs.filter(d => d.state === s);
+    return { state: s, total, open, docs: docs.length,
+      cds: docs.filter(d=>d.doc_type==='CandD').length,
+      sanctions: docs.filter(d=>d.doc_type==='SanctionLetter').length };
+  }).filter(s => s.total > 0 || true); // show all states
+
+  // Top violations
+  const vioCount = {};
+  allCases.forEach(c => {
+    if (!c.violations) return;
+    c.violations.split(',').forEach(v => {
+      v = v.trim();
+      if (v) vioCount[v] = (vioCount[v]||0)+1;
+    });
+  });
+  const topVios = Object.entries(vioCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+  const maxCases = Math.max(...stateData.map(s=>s.total), 1);
+
+  el.innerHTML = '<div style="padding:4px 0">' +
+    '<div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Cases by State</div>' +
+    stateData.map(s => {
+      const barW = pct(s.total, maxCases);
+      return '<div style="background:#fff;border:1px solid #E8E0E0;border-radius:8px;padding:10px 12px;margin-bottom:6px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">' +
+        '<span style="font-size:12px;font-weight:600;color:#333">' + s.state + '</span>' +
+        '<span style="font-size:11px;color:#888">' + s.open + ' open / ' + s.total + ' total</span>' +
+        '</div>' +
+        '<div style="height:8px;background:#F0EAEA;border-radius:4px;overflow:hidden;margin-bottom:4px">' +
+        '<div style="width:' + barW + '%;height:100%;background:#8B1A1A;border-radius:4px"></div></div>' +
+        '<div style="display:flex;gap:12px;font-size:11px;color:#888">' +
+        '<span>C&Ds: ' + s.cds + '</span><span>Sanctions: ' + s.sanctions + '</span><span>Docs: ' + s.docs + '</span></div></div>';
+    }).join('') +
+    (topVios.length ? '<div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 8px">Top Violations</div>' +
+      '<div style="background:#fff;border:1px solid #E8E0E0;border-radius:8px;padding:12px">' +
+      topVios.map(([v,n]) => '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px">' +
+        '<span style="font-family:monospace;font-weight:700;color:#8B1A1A;width:30px">' + v + '</span>' +
+        '<div style="flex:1;height:12px;background:#F0EAEA;border-radius:3px;overflow:hidden">' +
+        '<div style="width:' + pct(n, topVios[0][1]) + '%;height:100%;background:#8B1A1A;border-radius:3px"></div></div>' +
+        '<span style="color:#555;font-weight:600;width:20px;text-align:right">' + n + '</span></div>'
+      ).join('') + '</div>' : '') +
+    '</div>';
+}
+
+// ─── TAB SWITCHING ────────────────────────────────────────────────────────────
+function switchTab(tab, btn) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCurrentTab();
+}
+
+function renderCurrentTab() {
+  if (currentTab === 'cases') { applyFilters(); }
+  else if (currentTab === 'documents') renderDocumentsTab();
+  else if (currentTab === 'flags') renderFlagsTab();
+  else if (currentTab === 'bystate') renderByStateTab();
+}
+
+// ─── CASE DETAIL ──────────────────────────────────────────────────────────────
+function selectCase(caseId) {
+  selectedCaseId = caseId;
+  const c = allCases.find(x => x.case_id === caseId);
+  if (!c) return;
+  document.getElementById('detail-empty').style.display = 'none';
+  const dc = document.getElementById('detail-content');
+  dc.classList.add('visible');
+  document.getElementById('d-case-id').textContent = c.case_id;
+  document.getElementById('d-case-title').textContent = c.chapter_name + (c.subject_type ? ' — ' + c.subject_type : '');
+  document.getElementById('d-status-badge').innerHTML = statusBadge(c.status);
+  renderDetailTab(currentDetailTab, c);
+  // Highlight row
+  document.querySelectorAll('.case-row').forEach(r => r.classList.remove('selected'));
+  const rows = document.querySelectorAll('.case-row');
+  rows.forEach(r => { if (r.querySelector('.case-id')?.textContent === caseId) r.classList.add('selected'); });
+}
+
+function switchDetailTab(tab, btn) {
+  currentDetailTab = tab;
+  document.querySelectorAll('.detail-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const c = allCases.find(x => x.case_id === selectedCaseId);
+  if (c) renderDetailTab(tab, c);
+}
+
+function renderDetailTab(tab, c) {
+  const body = document.getElementById('detail-body');
+  if (tab === 'overview') body.innerHTML = renderOverview(c);
+  else if (tab === 'timeline') body.innerHTML = renderTimeline(c);
+  else if (tab === 'documents') body.innerHTML = renderDocsDetail(c);
+  else if (tab === 'notes') body.innerHTML = renderNotesDetail(c);
+  else if (tab === 'manage') body.innerHTML = renderManage(c);
+}
+
+function dr(label, value, mono) {
+  return '<div class="detail-row"><span class="dk">' + label + '</span><span class="dv' + (mono?' mono':'') + '">' + (value||'—') + '</span></div>';
+}
+
+function renderOverview(c) {
+  return '<div class="detail-section">' +
+    '<div class="detail-section-title">Case Information</div>' +
+    dr('Case ID', c.case_id, true) +
+    dr('Region', c.region || 'Southern') +
+    dr('State', c.state) +
+    dr('Opened', fmtDate(c.case_opened_date)) +
+    dr('Status', c.status) +
+    dr('Subject Type', c.subject_type) +
+    dr('Chapter', c.chapter_name + (c.chapter_num ? ' (#' + c.chapter_num + ')' : '')) +
+    dr('Violations', c.violations) +
+    '</div>' +
+    '<div class="detail-section">' +
+    '<div class="detail-section-title">Investigation Team</div>' +
+    dr('Lead', c.investigation_lead || '<span style="color:#C00">Not assigned</span>') +
+    dr('Lead Email', c.investigation_lead_email) +
+    dr('Team Members', c.investigation_team) +
+    '</div>' +
+    '<div class="detail-section">' +
+    '<div class="detail-section-title">Allegation Summary</div>' +
+    '<div style="font-size:12px;line-height:1.6;color:#555">' + (c.allegations_summary || '—') + '</div>' +
+    '</div>' +
+    (c.rd_name ? '<div class="detail-section">' + dr('Regional Director', c.rd_name) + '</div>' : '');
+}
+
+function renderTimeline(c) {
+  function deadlineBlock(label, dateField, doneCondition, doneLabel) {
+    const date = c[dateField];
+    if (!date) return '<div class="deadline-block done"><div class="dl-label">' + label + '</div><div class="dl-date">Not yet set</div></div>';
+    const days = daysFromToday(date);
+    const done = doneCondition && doneCondition();
+    if (done) return '<div class="deadline-block done"><div class="dl-label">✓ ' + label + '</div><div class="dl-date">' + fmtDate(date) + '</div><div class="dl-remaining">' + (doneLabel||'Complete') + '</div></div>';
+    if (isClosed(c.status)) return '<div class="deadline-block done"><div class="dl-label">' + label + '</div><div class="dl-date">' + fmtDate(date) + '</div><div class="dl-remaining">Case closed</div></div>';
+    const cls = days < 0 ? 'danger' : days <= 3 ? 'danger' : days <= 10 ? 'warn' : 'safe';
+    const remaining = days < 0 ? 'OVERDUE by ' + Math.abs(days) + ' days' : days === 0 ? 'DUE TODAY' : days + ' days remaining';
+    return '<div class="deadline-block ' + cls + '"><div class="dl-label">' + label + '</div><div class="dl-date">' + fmtDate(date) + '</div><div class="dl-remaining">' + remaining + '</div></div>';
+  }
+
+  const nhqDone = () => c.nhq_submitted === 'TRUE' || c.nhq_submitted === 'true' || c.nhq_submitted === '1';
+  const invDone = () => !!c.report_received_date;
+
+  let html = '<div class="detail-section">' +
+    '<div class="detail-section-title">Deadlines</div>' +
+    deadlineBlock('NHQ Submission (5-day)', 'nhq_submission_deadline', nhqDone, 'Submitted') +
+    deadlineBlock('Investigation Team (30-day)', 'investigation_deadline', invDone, 'Report received ' + fmtDate(c.report_received_date)) +
+    deadlineBlock('RD Action Deadline', 'rd_action_deadline') +
+    deadlineBlock('45-Day Hard Deadline', 'overall_deadline') +
+    '</div>';
+
+  // Report received entry
+  if (!c.report_received_date && !isClosed(c.status)) {
+    html += '<div class="detail-section">' +
+      '<div class="detail-section-title">Log Report Receipt</div>' +
+      '<div style="font-size:12px;color:#666;margin-bottom:6px">When the investigation report is received, log the date here. This starts the RD action window.</div>' +
+      '<div class="report-date-wrap">' +
+      '<input type="date" id="report-date-input" max="' + new Date().toISOString().split('T')[0] + '"/>' +
+      '<button class="report-date-btn" onclick="logReportReceived()">Log Receipt</button>' +
+      '</div></div>';
+  }
+
+  html += '<div class="detail-section">' +
+    '<div class="detail-section-title">NHQ Submission</div>' +
+    (nhqDone()
+      ? '<div style="font-size:12px;color:#2D6B3A;font-weight:600">✓ Submitted to National HQ</div>'
+      : '<button class="update-status-btn" onclick="markNhqSubmitted()">Mark as Submitted to NHQ</button>') +
+    '</div>';
+
+  return html;
+}
+
+function renderDocsDetail(c) {
+  const docs = allDocs.filter(d => d.case_id === c.case_id);
+  if (!docs.length) return '<div class="empty-state"><div class="icon">📄</div><p>No documents generated for this case yet.</p></div>';
+  const sorted = docs.sort((a,b) => (b.generated_date||'').localeCompare(a.generated_date||''));
+  return sorted.map(d =>
+    '<div class="doc-row">' +
+    '<div class="doc-row-top">' +
+    '<span class="doc-type-tag">' + (d.doc_type||'—') + '</span>' +
+    '<span class="doc-status-tag ' + (d.doc_status||'draft') + '">' + (d.doc_status||'draft') + '</span>' +
+    '</div>' +
+    '<div class="doc-subject">' + (d.subject_name||'—') + '</div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">' +
+    '<span class="doc-date">' + fmtDate(d.generated_date) + ' · ' + (d.generated_by||'') + '</span>' +
+    (d.doc_status !== 'sent' ? '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '<span style="font-size:11px;color:#2D6B3A;font-weight:600">✓ Sent ' + fmtDate(d.sent_date) + '</span>') +
+    '</div></div>'
+  ).join('');
+}
+
+function renderNotesDetail(c) {
+  const notes = allNotes.filter(n => n.case_id === c.case_id)
+    .sort((a,b) => (b.note_date||'').localeCompare(a.note_date||''));
+  const notesList = notes.length
+    ? notes.map(n =>
+        '<div class="note-item">' +
+        '<div class="note-meta"><span>' + (n.author||'—') + '</span><span>' + (n.author_role||'') + '</span><span>' + fmtDate(n.note_date) + '</span></div>' +
+        '<div class="note-text">' + (n.note_text||'') + '</div></div>'
+      ).join('')
+    : '<div style="font-size:12px;color:#aaa;padding:8px 0">No notes yet.</div>';
+
+  return notesList +
+    '<div class="note-input-wrap">' +
+    '<div style="font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Add Note</div>' +
+    '<textarea id="new-note-text" rows="3" placeholder="Enter note…"></textarea>' +
+    '<div class="note-controls">' +
+    '<select id="new-note-role">' +
+    '<option value="RD">Regional Director</option>' +
+    '<option value="Investigator">Investigator</option>' +
+    '<option value="Coordinator">Coordinator</option>' +
+    '<option value="Staff">Staff</option>' +
+    '</select>' +
+    '<button class="save-note-btn" onclick="saveNote(\'' + c.case_id + '\')">Save Note</button>' +
+    '</div></div>';
+}
+
+function renderManage(c) {
+  const closedTerminal = isClosed(c.status);
+  const needsReason = ['Dismissed','Referred to National'].includes;
+
+  return '<div class="detail-section">' +
+    '<div class="detail-section-title">Update Case Status</div>' +
+    (closedTerminal
+      ? '<div style="font-size:12px;color:#2D6B3A;font-weight:600;padding:8px;background:#EFF8EE;border-radius:6px">This case is closed at the regional level: <strong>' + c.status + '</strong></div>' +
+        '<button class="update-status-btn" style="margin-top:8px;background:#888" onclick="reopenCase(\'' + c.case_id + '\')">Reopen Case</button>'
+      : '<select class="status-select" id="new-status-select">' +
+        ['Allegation Received','C&D Issued','Under Investigation','Investigation Complete','Sanction Recommended','Passed to National','C&D Lifted','Dismissed','Referred to National']
+          .map(s => '<option value="' + s + '"' + (s===c.status?' selected':'') + '>' + s + '</option>').join('') +
+        '</select>' +
+        '<input class="terminal-reason-input" id="terminal-reason-input" placeholder="Reason (required for Dismissed / Referred)" style="display:none"/>' +
+        '<button class="update-status-btn" onclick="updateCaseStatus(\'' + c.case_id + '\')">Update Status</button>') +
+    '</div>' +
+    '<div class="detail-section">' +
+    '<div class="detail-section-title">Case Metadata</div>' +
+    dr('Opened', fmtDate(c.case_opened_date)) +
+    dr('Last Updated', fmtDate(c.last_updated)) +
+    dr('RD', c.rd_name) +
+    dr('Terminal Reason', c.terminal_reason) +
+    dr('Closed Date', fmtDate(c.closed_date)) +
+    '</div>';
+}
+
+// ─── WRITE OPERATIONS ─────────────────────────────────────────────────────────
+function ensureAuth(callback) {
+  if (accessToken) { callback(); return; }
+  if (!tokenClient) { toast('Connecting to Google — please wait a moment and try again.'); return; }
+  tokenClient.requestAccessToken();
+  // callback will be triggered from initOAuth callback — for now just toast
+  toast('Sign in with Google to make changes.');
+}
+
+async function markDocSent(docId, btn) {
+  ensureAuth(async () => {
+    const doc = allDocs.find(d => d.doc_id === docId);
+    if (!doc) return;
+    const sentDate = new Date().toISOString().split('T')[0];
+    // Find the row in the sheet
+    const rowNum = doc._row;
+    // L = doc_status (col 12), M = sent_date (col 13)
+    const range = 'DOCUMENTS!L' + rowNum + ':M' + rowNum;
+    const ok = await sheetsUpdate(range, ['sent', sentDate]);
+    if (ok) {
+      doc.doc_status = 'sent';
+      doc.sent_date = sentDate;
+      toast('Marked as sent.');
+      if (selectedCaseId) renderDetailTab(currentDetailTab, allCases.find(c=>c.case_id===selectedCaseId));
+      renderCurrentTab();
+    } else {
+      toast('Could not update — check credentials.');
+    }
+  });
+}
+
+async function logReportReceived() {
+  ensureAuth(async () => {
+    const date = document.getElementById('report-date-input')?.value;
+    if (!date) { toast('Please select a date.'); return; }
+    const c = allCases.find(x => x.case_id === selectedCaseId);
+    if (!c) return;
+    // Calculate new rd_action_deadline
+    const opened = new Date(c.case_opened_date + 'T12:00:00');
+    const overall = new Date(c.overall_deadline + 'T12:00:00');
+    const received = new Date(date + 'T12:00:00');
+    const fifteenOut = new Date(received); fifteenOut.setDate(fifteenOut.getDate() + 15);
+    const rdDeadline = fifteenOut < overall ? fifteenOut : overall;
+    const rdDeadlineStr = rdDeadline.toISOString().split('T')[0];
+
+    // N = report_received_date (col 14), O = rd_action_deadline (col 15), W = last_updated (col 23)
+    const range = 'CASES!N' + c._row + ':O' + c._row;
+    const ok = await sheetsUpdate(range, [date, rdDeadlineStr]);
+    if (ok) {
+      c.report_received_date = date;
+      c.rd_action_deadline = rdDeadlineStr;
+      toast('Report receipt logged. RD deadline: ' + fmtDate(rdDeadlineStr));
+      renderDetailTab('timeline', c);
+      computeAlerts();
+    } else toast('Could not update.');
+  });
+}
+
+async function markNhqSubmitted() {
+  ensureAuth(async () => {
+    const c = allCases.find(x => x.case_id === selectedCaseId);
+    if (!c) return;
+    // R = nhq_submitted (col 18), W = last_updated (col 23)
+    const range = 'CASES!R' + c._row;
+    const ok = await sheetsUpdate(range, ['TRUE']);
+    if (ok) {
+      c.nhq_submitted = 'TRUE';
+      toast('NHQ submission marked.');
+      renderDetailTab('timeline', c);
+      computeAlerts();
+    } else toast('Could not update.');
+  });
+}
+
+async function updateCaseStatus(caseId) {
+  ensureAuth(async () => {
+    const c = allCases.find(x => x.case_id === caseId);
+    if (!c) return;
+    const newStatus = document.getElementById('new-status-select').value;
+    const reason = document.getElementById('terminal-reason-input')?.value || '';
+    if (['Dismissed','Referred to National'].includes(newStatus) && !reason) {
+      toast('Please enter a reason for ' + newStatus + '.');
+      document.getElementById('terminal-reason-input').style.display = 'block';
+      document.getElementById('terminal-reason-input').focus();
+      return;
+    }
+    const today = new Date().toISOString().split('T')[0];
+    const closedDate = isClosed(newStatus) ? today : '';
+    // S=status(19), T=terminal_reason(20), U=closed_date(21), W=last_updated(23)
+    const range = 'CASES!S' + c._row + ':W' + c._row;
+    const ok = await sheetsUpdate(range, [newStatus, reason, closedDate, c.rd_name, today]);
+    if (ok) {
+      c.status = newStatus;
+      c.terminal_reason = reason;
+      c.closed_date = closedDate;
+      c.last_updated = today;
+      toast('Status updated to: ' + newStatus);
+      renderDetailTab('manage', c);
+      document.getElementById('d-status-badge').innerHTML = statusBadge(newStatus);
+      computeStats();
+      computeAlerts();
+      renderCurrentTab();
+    } else toast('Could not update status.');
+  });
+}
+
+async function reopenCase(caseId) {
+  ensureAuth(async () => {
+    const c = allCases.find(x => x.case_id === caseId);
+    if (!c) return;
+    const today = new Date().toISOString().split('T')[0];
+    const range = 'CASES!S' + c._row + ':W' + c._row;
+    const ok = await sheetsUpdate(range, ['Under Investigation', '', '', c.rd_name, today]);
+    if (ok) {
+      c.status = 'Under Investigation'; c.terminal_reason = ''; c.closed_date = '';
+      toast('Case reopened.');
+      renderDetailTab('manage', c);
+      document.getElementById('d-status-badge').innerHTML = statusBadge(c.status);
+      computeStats(); computeAlerts(); renderCurrentTab();
+    } else toast('Could not reopen case.');
+  });
+}
+
+async function saveNote(caseId) {
+  ensureAuth(async () => {
+    const text = document.getElementById('new-note-text')?.value?.trim();
+    if (!text) { toast('Note cannot be empty.'); return; }
+    const role = document.getElementById('new-note-role')?.value || cfg.userRole || 'RD';
+    const author = cfg.userName || 'Unknown';
+    const today = new Date().toISOString().split('T')[0];
+    const noteId = caseId + '-NOTE-' + Date.now();
+    const ok = await sheetsAppend('CASE_NOTES', [noteId, caseId, author, role, today, text]);
+    if (ok) {
+      allNotes.push({ note_id:noteId, case_id:caseId, author, author_role:role, note_date:today, note_text:text, _row: allNotes.length+2 });
+      toast('Note saved.');
+      const c = allCases.find(x=>x.case_id===caseId);
+      if(c) renderDetailTab('notes', c);
+    } else toast('Could not save note.');
+  });
+}
+
+// ─── SHOW/HIDE TERMINAL REASON ────────────────────────────────────────────────
+document.addEventListener('change', e => {
+  if (e.target.id === 'new-status-select') {
+    const el = document.getElementById('terminal-reason-input');
+    if (el) el.style.display = ['Dismissed','Referred to National'].includes(e.target.value) ? 'block' : 'none';
+  }
+});
+
+// ─── MARK DOC SENT (global list) ─────────────────────────────────────────────
+window.markDocSent = markDocSent;
+
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+function openConfig() { document.getElementById('config-modal').classList.add('visible'); }
+function closeConfig() { document.getElementById('config-modal').classList.remove('visible'); }
+function saveConfig() {
+  // If admin entered new credentials, update them
+  const newKey = document.getElementById('cfg-api-key').value.trim();
+  const newClient = document.getElementById('cfg-client-id').value.trim();
+  const newSheet = document.getElementById('cfg-sheet-id').value.trim();
+  if (newKey) cfg.apiKey = newKey;
+  if (newClient) cfg.clientId = newClient;
+  if (newSheet) cfg.sheetId = newSheet;
+  cfg.userName = document.getElementById('cfg-user-name').value.trim();
+  cfg.userRole = document.getElementById('cfg-user-role').value;
+  saveCfgToStorage();
+  closeConfig();
+  toast('Settings saved.');
+}
+
+// ─── PRINT REPORT ─────────────────────────────────────────────────────────────
+function openPrintModal() {
+  const today = new Date().toISOString().split('T')[0];
+  const firstOfYear = new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0];
+  document.getElementById('print-from').value = firstOfYear;
+  document.getElementById('print-to').value = today;
+  document.getElementById('print-modal').classList.add('visible');
+}
+function closePrintModal() { document.getElementById('print-modal').classList.remove('visible'); }
+
+function generatePrintReport() {
+  const from = document.getElementById('print-from').value;
+  const to = document.getElementById('print-to').value;
+  const state = document.getElementById('print-state').value;
+  const cases = allCases.filter(c => {
+    if (state && c.state !== state) return false;
+    if (from && c.case_opened_date < from) return false;
+    if (to && c.case_opened_date > to) return false;
+    return true;
+  });
+  const docs = allDocs.filter(d => {
+    if (state && d.state !== state) return false;
+    if (from && (d.generated_date||'') < from) return false;
+    if (to && (d.generated_date||'') > to) return false;
+    return true;
+  });
+  const open = cases.filter(c=>!isClosed(c.status)).length;
+  const closed = cases.filter(c=>isClosed(c.status)).length;
+  const docCount = t => docs.filter(d=>d.doc_type===t).length;
+
+  const stateRows = ['Mississippi','Alabama','Tennessee','Bahamas','Florida (North)','Florida (South)','Georgia (North)','Georgia (South)']
+    .map(s => { const sc = cases.filter(c=>c.state===s); return sc.length ? '<tr><td style="padding:4pt 8pt;border:0.5pt solid #ccc">' + s + '</td><td style="padding:4pt 8pt;border:0.5pt solid #ccc;text-align:center">' + sc.length + '</td><td style="padding:4pt 8pt;border:0.5pt solid #ccc;text-align:center">' + sc.filter(c=>!isClosed(c.status)).length + '</td><td style="padding:4pt 8pt;border:0.5pt solid #ccc;text-align:center">' + sc.filter(c=>isClosed(c.status)).length + '</td></tr>' : ''; })
+    .join('');
+
+  const vioCount = {};
+  cases.forEach(c => { if(!c.violations)return; c.violations.split(',').forEach(v=>{v=v.trim();if(v)vioCount[v]=(vioCount[v]||0)+1;}); });
+  const topVios = Object.entries(vioCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+  const html = '<div style="font-family:Arial,sans-serif;font-size:11pt;padding:24pt;max-width:700pt;margin:0 auto">' +
+    '<p style="text-align:center;font-weight:bold;font-size:13pt;margin:0">Delta Sigma Theta Sorority, Incorporated</p>' +
+    '<p style="text-align:center;font-size:10pt;margin:2pt 0 0">Southern Region — Disciplinary Case Summary Report</p>' +
+    '<p style="text-align:center;font-size:9pt;color:#888;margin:4pt 0 16pt">' + (state||'All States') + ' · ' + fmtDate(from) + ' through ' + fmtDate(to) + '</p>' +
+    '<table style="width:100%;border-collapse:collapse;margin-bottom:16pt"><tr>' +
+    ['Total Cases','Open','Closed','C&Ds','Probations','Sanctions','Lifts'].map((l,i)=>{
+      const vals = [cases.length, open, closed, docCount('CandD'), docCount('ProbationLetter'), docCount('SanctionLetter'), docCount('CandDLift')];
+      return '<td style="text-align:center;padding:8pt;border:0.5pt solid #ccc"><div style="font-size:18pt;font-weight:bold;color:#8B1A1A">' + vals[i] + '</div><div style="font-size:8pt;color:#888;text-transform:uppercase;letter-spacing:.04em">' + l + '</div></td>';
+    }).join('') + '</tr></table>' +
+    '<p style="font-weight:bold;font-size:10pt;margin:0 0 4pt;border-bottom:1pt solid #ccc;padding-bottom:3pt">Cases by State</p>' +
+    '<table style="width:100%;border-collapse:collapse;margin-bottom:16pt;font-size:10pt">' +
+    '<tr style="background:#f5f5f5"><th style="padding:4pt 8pt;border:0.5pt solid #ccc;text-align:left">State</th><th style="padding:4pt 8pt;border:0.5pt solid #ccc">Total</th><th style="padding:4pt 8pt;border:0.5pt solid #ccc">Open</th><th style="padding:4pt 8pt;border:0.5pt solid #ccc">Closed</th></tr>' +
+    stateRows + '</table>' +
+    (topVios.length ? '<p style="font-weight:bold;font-size:10pt;margin:0 0 6pt;border-bottom:1pt solid #ccc;padding-bottom:3pt">Top Violations</p>' +
+    topVios.map(([v,n])=>'<p style="font-size:10pt;margin:2pt 0"><strong style="color:#8B1A1A">' + v + '</strong> — ' + n + ' case' + (n>1?'s':'') + '</p>').join('') : '') +
+    '<p style="font-size:8pt;color:#888;margin-top:20pt;border-top:0.5pt solid #ccc;padding-top:6pt">Generated ' + new Date().toLocaleString() + ' · DST Southern Region Disciplinary Case Management System</p>' +
+    '</div>';
+
+  document.getElementById('print-output').innerHTML = html;
+  closePrintModal();
+  window.print();
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────────────────────
+function renderAll() {
+  computeStats();
+  computeAlerts();
+  applyFilters();
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+// Load any locally stored user preferences (name/role only)
+function loadCfg() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+    // Only carry over user name and role from localStorage — credentials are hardcoded
+    if (stored.userName) cfg.userName = stored.userName;
+    if (stored.userRole) cfg.userRole = stored.userRole;
+  } catch(e) {}
+}
+loadCfg();
+
+// Admin config — opens the modal for credential updates (admin use only)
+function openAdminConfig() {
+  document.getElementById('cfg-sheet-id').value = cfg.sheetId || SHEET_ID;
+  document.getElementById('cfg-api-key').value = '';
+  document.getElementById('cfg-client-id').value = '';
+  document.getElementById('cfg-user-name').value = cfg.userName || '';
+  document.getElementById('cfg-user-role').value = cfg.userRole || 'RD';
+  document.getElementById('config-modal').classList.add('visible');
+}
+
+// User identity modal — for non-admin users to set their name/role for notes
+window.addEventListener('DOMContentLoaded', () => {
+  // Check if user has set their name — if not, show a simplified prompt
+  if (!cfg.userName) {
+    setTimeout(() => {
+      const name = prompt('Welcome to the DST Southern Region Dashboard.\n\nPlease enter your name (used for case notes and activity log):');
+      if (name && name.trim()) {
+        cfg.userName = name.trim();
+        const role = prompt('Select your role:\n1. Regional Director\n2. State Coordinator\n3. Investigation Lead\n4. Regional Staff\n\nEnter number:');
+        const roles = {'1':'RD','2':'Coordinator','3':'Investigator','4':'Staff'};
+        cfg.userRole = roles[role] || 'Staff';
+        saveCfgToStorage();
+      }
+    }, 1500);
+  }
+});
+
+// Always auto-connect on load
+initGoogleApi();
+</script>
+</body>
+</html>
