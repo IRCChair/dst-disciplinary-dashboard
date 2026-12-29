@@ -207,7 +207,7 @@ const CHAPTERS=[
 
 // ─── SETTINGS ─────────────────────────────────────────────────────────────────
 const DEFAULT_SETTINGS={
-  rd:{name:"",title:"Director, Southern Region",addr1:"",city:"",state:"",zip:"",email:"",sigImg:null},
+  rd:{name:"",title:"Director, Southern Region",addr1:"",city:"",state:"",zip:"",email:""},
   rep:{name:"",title:"Representative, Southern Region",addr1:"",city:"",state:"",zip:"",email:""},
   coords:{
     "Mississippi":{name:"",email:""},"Alabama":{name:"",email:""},"Tennessee":{name:"",email:""},
@@ -295,11 +295,11 @@ function buildFileName(memberName,chapterName,stateName,letterDate,docType="Cand
   return"SR_"+stAbbr+"_"+nameSlug+"-Mb_"+chSlug+"-Ch_"+docType+"_"+dt+".doc";
 }
 
-// ─── SIGNATURE HTML ───────────────────────────────────────────────────────────
-function sigHtml(settings){
-  return settings.rd.sigImg
-    ?`<img src="${settings.rd.sigImg}" style="height:48px;display:block;margin:6pt 0 2pt;"/>`
-    :`<span style="font-family:'Brush Script MT','Segoe Script','Dancing Script',cursive;font-size:22pt;line-height:1.1;display:block;margin:6pt 0 2pt;">${settings.rd.name||"[Regional Director]"}</span>`;
+// ─── SIGNATURE LINE ───────────────────────────────────────────────────────────
+// Drafts are never signed. The Dashboard fills this line with the approver's name when the letter is approved.
+// "letter" also prints the approver's title; "name" is for forms that already print it.
+function sigHtml(kind){
+  return `<div data-sig="${kind}" contenteditable="false" style="margin:6pt 0 2pt;color:#767676;font-style:italic;">Signature is added when this is approved</div>`;
 }
 
 // ─── LETTERHEAD BLOCKS ────────────────────────────────────────────────────────
@@ -330,12 +330,11 @@ function memberAddressBlock(member){
 function closingHTML(settings,ccLines){
   return`
     <p style="margin:0 0 2pt;">Respectfully Submitted,</p>
-    ${sigHtml(settings)}
-    <p style="margin:0;">Southern Regional Director</p>
+    ${sigHtml("letter")}
     <p style="margin:0 0 16pt;">Delta Sigma Theta Sorority, Incorporated</p>
     <p style="margin:0;">cc:</p>
     ${ccLines.map(l=>`<p style="margin:0;">${l}</p>`).join("")}
-    <p style="margin:14pt 0 0;font-size:9pt;border-top:1pt solid #ccc;padding-top:4pt;">National Office: 1707 New Hampshire Avenue N.W., Washington, DC 20009 | (202) 986-2400 |</p>`;
+    <p style="margin:14pt 0 0;font-size:9pt;border-top:1pt solid #ccc;padding-top:4pt;">National Office: 1707 New Hampshire Avenue N.W., Washington, DC 20009 | (202) 986-2400</p>`;
 }
 
 function paren(...x){const a=x.filter(Boolean);return a.length?" ("+a.join(", ")+")":"";}
@@ -459,7 +458,7 @@ ${vioHTML}
 <p style="margin:6pt 0;"><strong>Delta paraphernalia during Rehabilitation period:</strong> &nbsp; ${form.paraphernalia==="may"?"[X] May be worn &nbsp; [ ] Shall not be worn":"[ ] May be worn &nbsp; [X] Shall not be worn"}</p>
 <p style="margin:20pt 0 4pt;"><strong>Officer's Name:</strong> ${settings.rd.name||"[Regional Director Name]"} &nbsp;&nbsp; <strong>Title:</strong> Southern Regional Director &nbsp;&nbsp; <strong>Region:</strong> Southern</p>
 <p style="margin:0 0 4pt;"><strong>Signature:</strong></p>
-${sigHtml(settings)}
+${sigHtml("name")}
 <p style="margin:24pt 0 6pt;background:#ddd;padding:4pt 6pt;font-weight:bold;">ACTION OF NATIONAL PRESIDENT (Suspension/Expulsions ONLY)</p>
 <p style="margin:4pt 0;">TBD</p>
 <p style="margin:4pt 0;"><strong>Name:</strong> _____________________________ &nbsp;&nbsp; <strong>Signature:</strong> _____________________________ &nbsp;&nbsp; <strong>Date:</strong> _____________</p>
@@ -547,7 +546,7 @@ const KINDS={allegations:["AllegationsReport"],member_cnd:["CandD"],cnd_lift:["C
 function esc(x){
   if(typeof x==="string")return x.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   if(Array.isArray(x))return x.map(esc);
-  if(x&&typeof x==="object"){const o={};Object.keys(x).forEach(k=>{o[k]=k==="sigImg"?x[k]:esc(x[k]);});return o;}
+  if(x&&typeof x==="object"){const o={};Object.keys(x).forEach(k=>{o[k]=esc(x[k]);});return o;}
   return x;
 }
 // Each person carries her own chapter and school address; blanks fall back to the form.
@@ -791,7 +790,7 @@ teamBlock +
 '<p style="margin:6pt 0 2pt;"><strong>Date Notified and/or Formed:</strong> ' + teamDateLine + '</p>' +
 '<p style="margin:16pt 0 4pt;"><strong>Region:</strong> Southern &nbsp;&nbsp;&nbsp; <strong>Date:</strong> ' + sigDateLine + '</p>' +
 '<p style="margin:12pt 0 2pt;font-weight:bold;">SIGNATURE OF REGIONAL DIRECTOR</p>' +
-sigHtml(settings) +
+sigHtml('name') +
 '<p style="margin:0;">' + (settings.rd.name || '[Regional Director Name]') + '</p>' +
 '<p style="margin:0 0 14pt;">Southern Regional Director, Delta Sigma Theta Sorority, Incorporated</p>' +
 '<p style="margin:0 0 10pt;font-size:10pt;">This form is being utilized to expedite information regarding allegations. Based on the findings from the official investigation, you may be recommended for probation, suspension or expulsion. Findings may also dictate that your actions do not warrant any additional actions. If you are found to be in violation of the Sorority\'s Code of Conduct, you will receive a Disciplinary Action Form. The Disciplinary Action Form will serve as your next level of notification. Suspensions and expulsions must be approved by the National President.</p>' +
@@ -1077,19 +1076,12 @@ function AllegationsForm({form, upd, settings, allChapters, states}) {
 function SettingsModal({settings,onSave,onClose,isFirst,roster,onRoster}){
   const [rosterMsg,setRosterMsg]=useState("");
   const [tmp,setTmp]=useState(JSON.parse(JSON.stringify(settings)));
-  const sigRef=useRef(null);
   const chapterUploadRef=useRef(null);
 
   function updRd(k,v){setTmp(s=>({...s,rd:{...s.rd,[k]:v}}));}
   function updRep(k,v){setTmp(s=>({...s,rep:{...s.rep,[k]:v}}));}
   function updCoord(st,k,v){setTmp(s=>({...s,coords:{...s.coords,[st]:{...s.coords[st],[k]:v}}}));}
   function updNat(k,v){setTmp(s=>({...s,nat:{...s.nat,[k]:v}}));}
-
-  function handleSig(e){
-    const f=e.target.files[0];if(!f)return;
-    const r=new FileReader();r.onload=ev=>setTmp(s=>({...s,rd:{...s.rd,sigImg:ev.target.result}}));
-    r.readAsDataURL(f);
-  }
 
   async function handleChapterUpload(e){
     const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -1127,20 +1119,7 @@ function SettingsModal({settings,onSave,onClose,isFirst,roster,onRoster}){
               <div><label style={LBL}>Zip</label><input style={FLD} value={tmp.rd.zip} onChange={e=>updRd("zip",e.target.value)}/></div>
             </div>
           </div>
-          <div>
-            <label style={LBL}>Signature</label>
-            <div style={{display:"flex",gap:12,alignItems:"center"}}>
-              <div style={{flex:1,padding:"8px 14px",background:"#FDF0F0",border:"1px solid #D4AAAA",borderRadius:6,minHeight:44,display:"flex",alignItems:"center"}}>
-                {tmp.rd.sigImg?<img src={tmp.rd.sigImg} style={{height:36}} alt="sig"/>
-                  :<span style={{fontFamily:"'Brush Script MT','Segoe Script',cursive",fontSize:22,color:"#8B1A1A"}}>{tmp.rd.name||"Your Name"}</span>}
-              </div>
-              <div>
-                <button onClick={()=>sigRef.current.click()} style={{background:"#fff",border:"1px solid #ddd",borderRadius:6,padding:"5px 12px",fontSize:12,cursor:"pointer",display:"block",marginBottom:4}}>Upload image</button>
-                {tmp.rd.sigImg&&<button onClick={()=>setTmp(s=>({...s,rd:{...s.rd,sigImg:null}}))} style={{background:"none",border:"none",color:"#888",fontSize:11,cursor:"pointer",padding:0}}>Remove</button>}
-              </div>
-            </div>
-            <input ref={sigRef} type="file" accept="image/*" style={{display:"none"}} onChange={handleSig}/>
-          </div>
+          <div style={{fontSize:12,color:"#666"}}>Signatures aren't set here. When a letter is approved, the approver's name is added as the signature.</div>
         </div>
 
         <div style={S}>
@@ -1258,7 +1237,7 @@ function EditablePreview({html,edited,stale,canKeep,onEdit,onReset,onKeep}){
   return(
     <div>
       {edited&&(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 10px",background:stale?"#FDE8E8":"#FFF8E0",border:"1px solid "+(stale?"#C00":"#E8C84B"),borderRadius:6,marginBottom:8,fontSize:12}}>
-        <span style={{color:stale?"#9B1C1C":"#7A5E00"}}>{stale?(canKeep?"The form changed after you edited this document, so your edited copy is out of date.":"This edited copy no longer contains this person's name. Rebuild it from the form."):"Manually edited — your changes will be downloaded."}</span>
+        <span style={{color:stale?"#9B1C1C":"#7A5E00"}}>{stale?(canKeep?"The form changed after you edited this document, so your edited copy is out of date.":"This edited copy no longer contains this person's name. Rebuild it from the form."):"Edited by hand. Your changes will be saved with the letter."}</span>
         <span style={{whiteSpace:"nowrap"}}><button onClick={onReset} style={btn}>Rebuild from form</button>{stale&&canKeep&&<button onClick={onKeep} style={btn}>Keep my edits</button>}</span>
       </div>)}
       <div ref={ref} className="docprev" contentEditable="true" suppressContentEditableWarning={true}
@@ -1349,7 +1328,7 @@ function App(){
     memberSearch:"",memberNum:"",memberName:"",memberAddr1:"",memberCity:"",memberSt:"",memberZip:"",memberEmail:"",
     chapterName:"",chapterNum:"",chapterAddr:"",chapterEmail:"",
     sameAddress:true,memberSchoolAddr1:"",memberSchoolCity:"",memberSchoolSt:"",memberSchoolZip:"",
-    letterDate:todayISO(),cdDate:todayISO(),liftDate:todayISO(),cocVersion:"August 2025",
+    createdDoc:null,letterDate:todayISO(),cdDate:todayISO(),liftDate:todayISO(),cocVersion:"August 2025",
     probationEndDate:"",
     investigationBegan:"",investigationEnded:"",cdLetterDate:"",actionsExplained:"yes",
     generalSummary:"",universityAction:"There was no University Action to report.",
@@ -1497,15 +1476,28 @@ function App(){
     return b;
   },[form,rationale,docs,db,linked]);
 
+  // How each document is listed in the case database
+  const docRecord=d=>{
+    if(isAllegationsDoc)return form.createdDoc||{subject_name:form.allegChapterName||subjectLabel,subject_num:form.allegChapterNum,chapter_name:form.allegChapterName};
+    const f=formFor(d.m,form),chap=form.subjectType==="chapter";
+    return{subject_name:chap?f.chapterName:d.m.name,subject_num:chap?f.chapterNum:d.m.num,chapter_name:f.chapterName};
+  };
+  const subjectLabel=form.subjectType==="chapter"?"Chapter":{active_member:"Active Member",inactive_member:"Inactive Member",applicant:"Applicant",member_at_large:"Member-at-Large"}[form.allegSubjectStatus];
+
   const warnings=useMemo(()=>{
     const w=[];
+    if(db&&form.caseId&&(!isAllegationsDoc||form.createdCaseId))docs.forEach(d=>{
+      const x=docRecord(d),old=db.documents.find(o=>o.case_id===form.caseId&&o.doc_type===d.kind&&o.subject_name===x.subject_name&&o.subject_num===(x.subject_num||"")&&o.doc_status!=="sent");
+      if(old&&old.doc_status==="approved")w.push(DOCS[d.kind].label+" for "+x.subject_name+" is already approved. Saving replaces it and cancels that approval.");
+      else if(old&&old.doc_status==="submitted")w.push(DOCS[d.kind].label+" for "+x.subject_name+" is already waiting for approval. Saving replaces it.");
+    });
     docs.forEach(d=>{const p=placeholders(d.body);if(p.length)w.push((d.m.name?d.m.name+" — ":"")+DOCS[d.kind].label+": "+p.join(", ").slice(0,200));});
     if(session.reportLoaded&&isSanctionDoc&&session.caseId&&form.caseId&&session.caseId!==form.caseId)w.push("The loaded investigation report was uploaded for "+session.caseId+", not "+form.caseId+". Check the General Summary.");
     if(theCase&&["Passed to National","C&D Lifted","Dismissed","Referred to National"].includes(theCase.status))w.push(form.caseId+" is closed ("+theCase.status+").");
     const seen={};allMembers.forEach(m=>{const k=m.num||m.name.toLowerCase();if(k&&seen[k])w.push(m.name+" is listed twice.");seen[k]=1;});
     if(isSanctionDoc&&form.selectedViolations.some(c=>c==="8L"||c==="9H")&&form.subjectType==="member")w.push("8L/9H: the $5,000 fine is for a Member; a Non-Chapter Member is expelled. Check the fine and sanction type.");
     return w;
-  },[docs,session,theCase]);
+  },[docs,session,theCase,db]);
 
   const ready=blockers.length===0&&!busy;
 
@@ -1513,44 +1505,40 @@ function App(){
     if(d.kind==="AllegationsReport"){const ch=(form.allegChapterName||"Allegation").replace(/[^A-Za-z ]/g,"").replace(/ +/g,"-").substring(0,20);return"SR_AllegationReport_"+ch+"_"+(form.letterDate||todayISO()).replace(/-/g,"")+".doc";}
     return buildFileName(d.m.name,formFor(d.m,form).chapterName,form.stateName,form.letterDate,DOCS[d.kind].file);
   }
-  function downloadAll(list){
-    const used={};
-    list.forEach((d,i)=>{
-      let fn=fileNameFor(d);used[fn]=(used[fn]||0)+1;if(used[fn]>1)fn=fn.replace(/\.doc$/,"_"+used[fn]+".doc");
-      const html=d.pre!==null?d.pre+d.body+d.post:wrapForWord(d.body,fn);
-      setTimeout(()=>downloadWord(html,fn),i*300);
+  // Downloads from this page are always marked DRAFT and unsigned. Approved letters are downloaded from the Dashboard.
+  function downloadDrafts(){
+    const used={},mark='<p style="text-align:center;color:#C00000;font-weight:bold;border:1.5pt solid #C00000;padding:4pt;margin:0 0 12pt;">DRAFT: NOT APPROVED, DO NOT SEND</p>';
+    docs.forEach((d,i)=>{
+      let fn="DRAFT_"+fileNameFor(d);used[fn]=(used[fn]||0)+1;if(used[fn]>1)fn=fn.replace(/\.doc$/,"_"+used[fn]+".doc");
+      const body=mark+d.body+mark.replace("margin:0 0 12pt","margin:12pt 0 0");
+      setTimeout(()=>downloadWord(d.pre!==null?d.pre+body+d.post:wrapForWord(body,fn),fn),i*300);
     });
   }
 
-  async function generateAll(){
-    if(!ready)return;
-    const list=docs;setNotice(null);
-    const ccNames=lines=>lines.join(" | ");
-    if(linked&&!(isAllegationsDoc&&form.createdCaseId)){
-      setBusy(true);
-      try{
-        if(isAllegationsDoc){
-          const reqId=form.requestId||window.DST.newId();if(!form.requestId)upd({requestId:reqId});
-          const team=form.allegTeam.filter(t=>t.name),lead=team.find(t=>t.isLead)||{};
-          const label={active_member:"Active Member",inactive_member:"Inactive Member",applicant:"Applicant",member_at_large:"Member-at-Large"}[form.allegSubjectStatus];
-          const r=await window.DST.call("createCase",{request_id:reqId,state:form.stateName,case_opened_date:form.letterDate,
-            subject_type:form.subjectType==="chapter"?"Chapter":label,chapter_name:form.allegChapterName,chapter_num:form.allegChapterNum,
-            allegations_summary:form.allegViolationSummary,investigation_lead:lead.name||"",investigation_lead_email:lead.email||"",
-            investigation_team:team.map(t=>t.name).join(" | "),rd_name:settings.rd.name,file_name:fileNameFor(list[0]),
-            cc_list:ccNames(buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings))});
-          upd({createdCaseId:r.case_id,caseId:r.case_id});
-          setNotice({ok:true,text:"Case "+r.case_id+" opened and saved. Use this Case ID for every later document."});
-        }else{
-          await window.DST.call("logDocuments",{case_id:form.caseId,docs:list.map(d=>{const f=formFor(d.m,form),chap=form.subjectType==="chapter";return{
-            doc_type:d.kind,subject_name:chap?f.chapterName:d.m.name,subject_num:chap?f.chapterNum:d.m.num,chapter_name:f.chapterName,
-            violations:needsViolations?form.selectedViolations.join(", "):"",file_name:fileNameFor(d),
-            cc_list:ccNames(d.kind==="DAF"?buildDAFCC(settings):d.kind==="ISR"?[]:buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings))};})});
-          setNotice({ok:true,text:list.length+" document"+(list.length>1?"s":"")+" recorded under "+form.caseId+" as drafts. Mark them sent in the Dashboard."});
-        }
-      }catch(e){setBusy(false);setNotice({ok:false,text:e.message+" No files were downloaded."});return;}
-      setBusy(false);loadCases();
-    }
-    downloadAll(list);
+  async function save(submit){
+    if(!ready||!linked)return;
+    const list=docs;setNotice(null);setBusy(true);
+    const ccNames=lines=>lines.join(" | "),letterCC=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+    const next=submit?"submitted for approval.":"saved as "+(list.length>1?"drafts":"a draft")+". Submit "+(list.length>1?"them":"it")+" from the Dashboard when ready.";
+    try{
+      if(isAllegationsDoc&&!form.createdCaseId){
+        const reqId=form.requestId||window.DST.newId();if(!form.requestId)upd({requestId:reqId});
+        const team=form.allegTeam.filter(t=>t.name),lead=team.find(t=>t.isLead)||{};
+        const r=await window.DST.call("createCase",{request_id:reqId,submit,state:form.stateName,case_opened_date:form.letterDate,
+          subject_type:subjectLabel,chapter_name:form.allegChapterName,chapter_num:form.allegChapterNum,
+          allegations_summary:form.allegViolationSummary,investigation_lead:lead.name||"",investigation_lead_email:lead.email||"",
+          investigation_team:team.map(t=>t.name).join(" | "),rd_name:settings.rd.name,file_name:fileNameFor(list[0]),body:list[0].body,cc_list:ccNames(letterCC)});
+        upd({createdCaseId:r.case_id,caseId:r.case_id,createdDoc:docRecord(list[0])});
+        setNotice({ok:true,text:"Case "+r.case_id+" opened. The Allegations Report was "+next});
+      }else{
+        await window.DST.call("logDocuments",{case_id:isAllegationsDoc?form.createdCaseId:form.caseId,submit,docs:list.map(d=>({...docRecord(d),doc_type:d.kind,body:d.body,
+          subject_email:["AllegationsReport","DAF","ISR"].includes(d.kind)?"":d.m.email||(form.subjectType==="chapter"?formFor(d.m,form).chapterEmail:""),
+          violations:needsViolations?form.selectedViolations.join(", "):"",file_name:fileNameFor(d),
+          cc_list:ccNames(d.kind==="DAF"?buildDAFCC(settings):d.kind==="ISR"?[]:letterCC)}))});
+        setNotice({ok:true,text:(list.length>1?list.length+" documents":DOCS[list[0].kind].label)+(list.length>1?" were ":" was ")+next});
+      }
+    }catch(e){setBusy(false);setNotice({ok:false,text:e.message+" Nothing was saved."});return;}
+    setBusy(false);loadCases();
   }
 
   function pickCase(id){
@@ -1570,13 +1558,20 @@ function App(){
   const checks=(
     <div style={{marginTop:12}}>
       {notice&&<div style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:13,fontWeight:500,background:notice.ok?"#EFF8EE":"#FDE8E8",border:"1px solid "+(notice.ok?"#8BC48A":"#C00"),color:notice.ok?"#2D6B3A":"#9B1C1C"}}>{notice.text}</div>}
-      {blockers.length>0&&<div data-t="blockers" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FDF0F0",border:"1px solid #D4AAAA",color:"#8B1A1A"}}><strong>Needed before you can generate:</strong>{blockers.map((x,i)=><div key={i}>• {x}</div>)}</div>}
+      {blockers.length>0&&<div data-t="blockers" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FDF0F0",border:"1px solid #D4AAAA",color:"#8B1A1A"}}><strong>Needed before you can save:</strong>{blockers.map((x,i)=><div key={i}>• {x}</div>)}</div>}
       {warnings.length>0&&<div data-t="warnings" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FFF8E0",border:"1px solid #E8C84B",color:"#7A5E00"}}><strong>Check these (they won't stop you):</strong>{warnings.slice(0,12).map((x,i)=><div key={i}>• {x}</div>)}{warnings.length>12&&<div>…and {warnings.length-12} more</div>}</div>}
-      <button onClick={generateAll} disabled={!ready} style={{width:"100%",padding:13,background:ready?"#8B1A1A":"#ccc",color:"#fff",border:"none",borderRadius:8,fontSize:14,fontWeight:500,cursor:ready?"pointer":"not-allowed"}}>
-        {busy?"Saving to the case database…":isAllegationsDoc?(form.createdCaseId?"⬇ Download again ("+form.createdCaseId+")":linked?"⬇ Open case and generate Allegations Report (.doc)":"⬇ Generate Allegations Report (.doc)"):isSanctionDoc?`⬇ Generate ${tabs.length} × (Sanction + DAF + ISR)`:tabs.length>1?`⬇ Generate All ${tabs.length} Letters`:"⬇ Generate Letter (.doc)"}
-      </button>
-      {isAllegationsDoc&&<div style={{marginTop:6,fontSize:11,color:"#888",textAlign:"center"}}>{form.createdCaseId?"Changes made after the case was opened go into the download, not the case record.":"Must be submitted to National HQ within 5 days of initial action."}</div>}
-      {isSanctionDoc&&<div style={{marginTop:6,fontSize:11,color:"#888",textAlign:"center"}}>Downloads {docs.length} files — one Sanction Letter, one DAF, and one ISR per member.</div>}
+      {linked&&<div style={{display:"flex",gap:8}}>
+        <button data-t="submit" onClick={()=>save(true)} disabled={!ready} style={{flex:2,padding:13,background:ready?"#8B1A1A":"#ccc",color:"#fff",border:"none",borderRadius:8,fontSize:14,fontWeight:500,cursor:ready?"pointer":"not-allowed"}}>
+          {busy?"Saving…":(isAllegationsDoc&&!form.createdCaseId?"Open case and submit":"Submit")+(docs.length>1?" "+docs.length+" documents":"")+" for approval"}</button>
+        <button data-t="draft" onClick={()=>save(false)} disabled={!ready} style={{flex:1,padding:13,background:"#fff",color:ready?"#8B1A1A":"#999",border:"1px solid "+(ready?"#8B1A1A":"#ccc"),borderRadius:8,fontSize:14,cursor:ready?"pointer":"not-allowed"}}>
+          {isAllegationsDoc&&!form.createdCaseId?"Open case, keep as draft":"Save as draft"}</button>
+      </div>}
+      <div style={{marginTop:8,fontSize:12,color:"#666",textAlign:"center"}}>
+        <button onClick={downloadDrafts} style={{background:"none",border:"none",color:"#8B1A1A",textDecoration:"underline",fontSize:12,cursor:"pointer"}}>Download a copy marked DRAFT</button>
+        <div style={{marginTop:4}}>Approved letters are signed and downloaded from the Dashboard.</div>
+        {isAllegationsDoc&&form.createdCaseId&&<div style={{marginTop:4}}>Saving again updates the report for {form.createdCaseId}, not the case details.</div>}
+        {isAllegationsDoc&&!form.createdCaseId&&<div style={{marginTop:4}}>Must be submitted to National HQ within 5 days of initial action.</div>}
+      </div>
     </div>);
   const editorFor=d=>(<EditablePreview key={d.key} html={d.body} edited={d.edited} stale={d.stale} canKeep={d.canKeep}
     onEdit={h=>setEdits(e=>({...e,[d.key]:{html:h,base:e[d.key]?e[d.key].base:d.base}}))}
@@ -1638,8 +1633,8 @@ function App(){
                 </select>
               </div>
             </div>
-            {isSanctionDoc&&<div style={{marginTop:8,padding:"5px 10px",background:"#FDF0F0",borderRadius:6,fontSize:11,color:C}}>Sanction will generate 3 files: Sanction Letter + DAF + ISR for each member.</div>}
-            {isAllegationsDoc&&<div style={{marginTop:8,padding:"5px 10px",background:"#FDF0F0",borderRadius:6,fontSize:11,color:C}}>Fill in the form below. This generates the formal Allegations Report sent to organizational leadership and the investigation team.</div>}
+            {isSanctionDoc&&<div style={{marginTop:8,padding:"5px 10px",background:"#FDF0F0",borderRadius:6,fontSize:11,color:C}}>This prepares 3 documents for each member: Sanction Letter, DAF and ISR.</div>}
+            {isAllegationsDoc&&<div style={{marginTop:8,padding:"5px 10px",background:"#FDF0F0",borderRadius:6,fontSize:11,color:C}}>Fill in the form below. This prepares the formal Allegations Report sent to organizational leadership and the investigation team.</div>}
           </div>
 
           {/* Case link */}
@@ -1650,7 +1645,7 @@ function App(){
               <option value="">— Select the case —</option>
               {[...db.cases].reverse().map(c=><option key={c.case_id} value={c.case_id}>{c.case_id} · {c.chapter_name||c.subject_type} · {c.state} · {c.status}</option>)}
             </select>
-            <div style={{fontSize:11,color:"#888",marginTop:5}}>{db.cases.length?"":"No cases yet. "}Not listed? Generate the Allegations Report first; that opens the case.</div>
+            <div style={{fontSize:11,color:"#888",marginTop:5}}>{db.cases.length?"":"No cases yet. "}Not listed? Prepare the Allegations Report first; that opens the case.</div>
             {isSanctionDoc&&priorCnd.length>0&&<div style={{marginTop:8,padding:8,background:"#F0F4FF",border:"1px solid #C0D0F0",borderRadius:6,fontSize:12}}><strong>C&D violations — for reference only</strong>{priorCnd.map(d=><div key={d.doc_id}>{d.subject_name}: {d.violations||"none recorded"}</div>)}</div>}
           </div>)}
 

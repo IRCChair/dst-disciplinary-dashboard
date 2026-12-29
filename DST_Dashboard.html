@@ -175,6 +175,8 @@ code,
 .doc-type-tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;background:#EEF2FF;color:#3730A3;text-transform:uppercase;letter-spacing:.04em}
 .doc-status-tag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px}
 .doc-status-tag.draft{background:#FEF3C7;color:#92400E}
+.doc-status-tag.submitted{background:#DBEAFE;color:#1E40AF}
+.doc-status-tag.approved{background:#EDE9FE;color:#5B21B6}
 .doc-status-tag.sent{background:#D1FAE5;color:#065F46}
 .doc-subject{color:var(--slate);font-weight:500}
 .doc-date{color:#888;font-size:11px}
@@ -259,12 +261,41 @@ code,
 .person-help{font-size:12px;color:#666;line-height:1.5;margin:8px 0}
 .person-err{font-size:12px;color:#9B1C1C;margin-top:8px}
 
+/* ─── LETTERS ─── */
+.tab-row{overflow-x:auto}
+.tab-btn{white-space:nowrap}
+.tab-count{background:var(--crimson);color:#fff;border-radius:9px;padding:1px 7px;font-size:11px;margin-left:5px}
+.doc-actions{display:flex;gap:6px;flex-shrink:0}
+.doc-note{font-size:12px;color:#7A5E00;background:#FFF8E0;border:1px solid #E8C84B;border-radius:6px;padding:6px 8px;margin-top:6px}
+.send-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:12px}
+.send-bar input[type=date]{border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px}
+.send-row{display:flex;gap:10px;align-items:flex-start}
+.send-row input{margin-top:3px}
+.send-row .who{flex:1;min-width:0;word-break:break-word;line-height:1.5}
+#letter-view{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;padding:2vh 2vw}
+#letter-view.open{display:flex;justify-content:center}
+.letter-box{background:var(--ivory);border-radius:10px;width:100%;max-width:900px;display:flex;flex-direction:column;overflow:hidden}
+.letter-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:12px 16px;background:#fff;border-bottom:1px solid var(--border)}
+.letter-top h2{font-size:15px;color:var(--crimson);margin:0 0 3px}
+.letter-sub{font-size:12px;color:#666;line-height:1.5}
+.letter-msg{padding:0 16px}
+.letter-msg>div{margin-top:8px;font-size:12px;border-radius:6px;padding:7px 10px;background:#FFF8E0;border:1px solid #E8C84B;color:#7A5E00}
+.letter-msg>div.err{background:#FDE8E8;border-color:#C00;color:#9B1C1C}
+#letter-frame{flex:1;border:1px solid var(--border);border-radius:8px;background:#fff;margin:10px 16px;min-height:200px}
+.letter-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px;background:#fff;border-top:1px solid var(--border)}
+.letter-actions .gap{flex:1}
+.lbtn{background:#fff;border:1px solid #bbb;border-radius:6px;padding:8px 14px;font-size:13px;color:#333}
+.lbtn.go{background:var(--crimson);border-color:var(--crimson);color:#fff;font-weight:600}
+.lbtn:disabled{opacity:.5}
+#letter-ask{padding:10px 16px;background:#fff;border-top:1px solid var(--border)}
+#letter-ask textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px;font-size:13px;margin:5px 0;font-family:inherit}
+
 /* ─── TOAST ────────────────────────────────────────────────────────────────── */
 #toast{position:fixed;bottom:20px;right:20px;background:#333;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:999;pointer-events:none}
 #toast.show{opacity:1}
 
 @media print{
-  #header,#alert-strip,#stats-row,#main,#loading,#signin,#left-panel,#right-panel,#charts-panel,#config-modal,#print-modal,#toast{display:none!important}
+  #header,#alert-strip,#stats-row,#main,#loading,#signin,#left-panel,#right-panel,#charts-panel,#config-modal,#print-modal,#letter-view,#toast{display:none!important}
   #print-output{display:block!important}
 }
 #print-output{display:none}
@@ -318,6 +349,8 @@ code,
   <div id="left-panel">
     <div class="tab-row">
       <button class="tab-btn active" onclick="switchTab('cases',this)">Cases</button>
+      <button class="tab-btn" id="tab-approvals" style="display:none" onclick="switchTab('approvals',this)">Approvals<span class="tab-count" id="n-approvals"></span></button>
+      <button class="tab-btn" id="tab-ready" style="display:none" onclick="switchTab('ready',this)">Ready to send<span class="tab-count" id="n-ready"></span></button>
       <button class="tab-btn" onclick="switchTab('documents',this)">Documents</button>
       <button class="tab-btn" onclick="switchTab('flags',this)">Flags</button>
       <button class="tab-btn" onclick="switchTab('bystate',this)">By State</button>
@@ -407,6 +440,18 @@ code,
       <button class="print-go" onclick="generatePrintReport()">Generate & Print</button>
       <button class="print-cancel" onclick="closePrintModal()">Cancel</button>
     </div>
+  </div>
+</div>
+
+<!-- LETTER VIEWER -->
+<div id="letter-view" role="dialog" aria-modal="true" aria-labelledby="letter-title">
+  <div class="letter-box">
+    <div class="letter-top"><div><h2 id="letter-title"></h2><div class="letter-sub" id="letter-sub"></div></div>
+      <button class="lbtn" id="letter-close" onclick="closeLetter()">Close</button></div>
+    <div class="letter-msg" id="letter-msg" role="status"></div>
+    <iframe id="letter-frame" title="Letter text" sandbox="allow-same-origin"></iframe>
+    <div id="letter-ask" style="display:none"></div>
+    <div class="letter-actions" id="letter-actions"></div>
   </div>
 </div>
 
@@ -502,6 +547,7 @@ async function fetchAllData() {
     const away = new Set(archivedCases.map(c => c.case_id));
     archivedDocs = allDocs.filter(x => away.has(x.case_id)); allDocs = allDocs.filter(x => !away.has(x.case_id));
     allNotes = d.notes.map(clean);
+    if (letter && letter.owner !== me.email) hideLetter();
     updateSheetStatus(true);
     document.getElementById('signin').style.display = 'none';
     document.getElementById('signout').style.display = '';
@@ -509,7 +555,7 @@ async function fetchAllData() {
     limitStateFilters(); showForRole();
     const ls = document.getElementById('last-sync');
     ls.textContent = 'Last sync: ' + new Date().toLocaleTimeString(); ls.style.display = 'inline';
-    renderAll();
+    renderAll(); if (letter && letter.body !== null) drawLetter();
     return true;
   } catch (e) {
     updateSheetStatus(false);
@@ -524,6 +570,7 @@ async function fetchAllData() {
 
 function showSignIn(msg) {
   me = null; people = null; editing = null; allCases = []; allDocs = []; archivedCases = []; archivedDocs = []; allNotes = []; selectedCaseId = null;
+  if (msg || !edited()) hideLetter(); // an expired sign-in keeps unsaved typing, for the same person only
   document.getElementById('detail-body').innerHTML = '';
   document.getElementById('detail-content').classList.remove('visible');
   document.getElementById('detail-empty').style.display = '';
@@ -549,13 +596,18 @@ function may(what) { return !!(me && me.can && me.can[what]); }
 function showForRole() {
   document.getElementById('tab-people').style.display = may('admin') ? '' : 'none';
   document.getElementById('archived-wrap').style.display = may('admin') ? '' : 'none';
+  const tray = approvalQueue().length, ready = readyDocs().length;
+  document.getElementById('tab-approvals').style.display = approves().length ? '' : 'none';
+  document.getElementById('tab-ready').style.display = may('send') ? '' : 'none';
+  document.getElementById('n-approvals').textContent = tray || ''; document.getElementById('n-approvals').hidden = !tray;
+  document.getElementById('n-ready').textContent = ready || ''; document.getElementById('n-ready').hidden = !ready;
+  if ((currentTab === 'approvals' && !approves().length) || (currentTab === 'ready' && !may('send'))) switchTab('cases', document.querySelector('.tab-btn'));
   if (!may('admin')) {
     document.getElementById('show-archived').checked = false;
     if (currentTab === 'people') switchTab('cases', document.querySelector('.tab-btn'));
   }
 }
 function isArchived(c) { return c.archived === 'TRUE'; }
-function canMarkSent(d) { return may('send') && !archivedDocs.includes(d); }
 function findCase(id) { return allCases.concat(archivedCases).find(c => c.case_id === id); }
 
 // Every change goes through here: save, then reload so the screen shows what was really saved.
@@ -589,14 +641,13 @@ async function refreshData() {
 function computeStats() {
   const total = allCases.length;
   const open = allCases.filter(c => !isClosed(c.status)).length;
-  // Count docs by type
+  // Only sent letters count as issued
   const docCount = (type) => allDocs.filter(d => d.doc_type === type && d.doc_status === 'sent').length;
-  const draftCount = (type) => allDocs.filter(d => d.doc_type === type).length;
   const allAlleg = allDocs.filter(d => d.doc_type === 'AllegationsReport').length;
-  const allCD = allDocs.filter(d => d.doc_type === 'CandD').length;
-  const allProb = allDocs.filter(d => d.doc_type === 'ProbationLetter').length;
-  const allSanc = allDocs.filter(d => d.doc_type === 'SanctionLetter').length;
-  const allLift = allDocs.filter(d => d.doc_type === 'CandDLift').length;
+  const allCD = docCount('CandD');
+  const allProb = docCount('ProbationLetter');
+  const allSanc = docCount('SanctionLetter');
+  const allLift = docCount('CandDLift');
   const closed = allCases.filter(c => isClosed(c.status)).length;
 
   document.getElementById('s-open').textContent = open || '0';
@@ -725,7 +776,7 @@ function renderCasesList() {
   if (currentTab !== 'cases') return;
   if (!filteredCases.length) {
     el.innerHTML = '<div class="empty-state"><div class="icon">📂</div><p>' +
-      (allCases.length === 0 ? 'No cases found. Generate an Allegations Report in the Letter Generator to open a case.' : 'No cases match the current filters.') +
+      (allCases.length === 0 ? 'No cases found. Prepare an Allegations Report in the Letter Generator to open a case.' : 'No cases match the current filters.') +
       '</p></div>';
     return;
   }
@@ -749,7 +800,7 @@ function renderDocumentsTab() {
   let docs = allDocs.filter(d => {
     if (state && d.state !== state) return false;
     if (q) {
-      const h = (d.case_id + d.subject_name + d.chapter_name + d.doc_type).toLowerCase();
+      const h = (d.case_id + d.subject_name + d.chapter_name + docLabel(d)).toLowerCase();
       if (!h.includes(q)) return false;
     }
     return true;
@@ -757,18 +808,7 @@ function renderDocumentsTab() {
   // Sort by generated_date desc
   docs = docs.sort((a,b) => (b.generated_date || '').localeCompare(a.generated_date || ''));
   if (!docs.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📄</div><p>No documents found.</p></div>'; return; }
-  el.innerHTML = docs.map(d =>
-    '<div class="doc-row">' +
-    '<div class="doc-row-top">' +
-    '<span class="doc-type-tag">' + (d.doc_type||'—') + '</span>' +
-    '<span class="doc-status-tag ' + (d.doc_status||'draft') + '">' + (d.doc_status||'draft') + '</span>' +
-    '</div>' +
-    '<div class="doc-subject">' + (d.subject_name||'—') + ' — <span class="mono">' + (d.case_id||'') + '</span></div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">' +
-    '<span class="doc-date">' + fmtDate(d.generated_date) + ' · ' + (d.generated_by||'') + '</span>' +
-    (d.doc_status !== 'sent' ? !canMarkSent(d) ? '' : '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '') +
-    '</div></div>'
-  ).join('');
+  el.innerHTML = docs.map(d => docRow(d, true)).join('');
 }
 
 // ─── FLAGS TAB ────────────────────────────────────────────────────────────────
@@ -825,8 +865,8 @@ function renderByStateTab() {
     const total = cases.length;
     const docs = allDocs.filter(d => d.state === s);
     return { state: s, total, open, docs: docs.length,
-      cds: docs.filter(d=>d.doc_type==='CandD').length,
-      sanctions: docs.filter(d=>d.doc_type==='SanctionLetter').length };
+      cds: docs.filter(d=>d.doc_type==='CandD'&&d.doc_status==='sent').length,
+      sanctions: docs.filter(d=>d.doc_type==='SanctionLetter'&&d.doc_status==='sent').length };
   }).filter(s => s.total > 0 || true); // show all states
 
   // Top violations
@@ -870,7 +910,7 @@ function renderByStateTab() {
 // ─── TAB SWITCHING ────────────────────────────────────────────────────────────
 function switchTab(tab, btn) {
   currentTab = tab; editing = null;
-  document.getElementById('case-toolbar').style.display = tab === 'people' ? 'none' : '';
+  document.getElementById('case-toolbar').style.display = ['people','approvals','ready'].includes(tab) ? 'none' : '';
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   renderCurrentTab();
@@ -878,6 +918,8 @@ function switchTab(tab, btn) {
 
 function renderCurrentTab() {
   if (currentTab === 'cases') { applyFilters(); }
+  else if (currentTab === 'approvals') renderApprovals();
+  else if (currentTab === 'ready') renderReady();
   else if (currentTab === 'documents') renderDocumentsTab();
   else if (currentTab === 'flags') renderFlagsTab();
   else if (currentTab === 'bystate') renderByStateTab();
@@ -996,20 +1038,9 @@ function renderTimeline(c) {
 
 function renderDocsDetail(c) {
   const docs = allDocs.concat(archivedDocs).filter(d => d.case_id === c.case_id);
-  if (!docs.length) return '<div class="empty-state"><div class="icon">📄</div><p>No documents generated for this case yet.</p></div>';
+  if (!docs.length) return '<div class="empty-state"><div class="icon">📄</div><p>No documents for this case yet.</p></div>';
   const sorted = docs.sort((a,b) => (b.generated_date||'').localeCompare(a.generated_date||''));
-  return sorted.map(d =>
-    '<div class="doc-row">' +
-    '<div class="doc-row-top">' +
-    '<span class="doc-type-tag">' + (d.doc_type||'—') + '</span>' +
-    '<span class="doc-status-tag ' + (d.doc_status||'draft') + '">' + (d.doc_status||'draft') + '</span>' +
-    '</div>' +
-    '<div class="doc-subject">' + (d.subject_name||'—') + '</div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">' +
-    '<span class="doc-date">' + fmtDate(d.generated_date) + ' · ' + (d.generated_by||'') + '</span>' +
-    (d.doc_status !== 'sent' ? !canMarkSent(d) ? '' : '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '<span style="font-size:11px;color:#2D6B3A;font-weight:600">✓ Sent ' + fmtDate(d.sent_date) + '</span>') +
-    '</div></div>'
-  ).join('');
+  return sorted.map(d => docRow(d, false)).join('');
 }
 
 function renderNotesDetail(c) {
@@ -1068,7 +1099,6 @@ function renderManage(c) {
 }
 
 // ─── WRITE OPERATIONS ─────────────────────────────────────────────────────────
-function markDocSent(docId) { return act('markSent', { doc_id: docId }, 'Marked as sent.'); }
 function logReportReceived() {
   const date = document.getElementById('report-date-input').value;
   if (!date) { toast('Please select a date.'); return; }
@@ -1131,7 +1161,7 @@ function generatePrintReport() {
   });
   const open = cases.filter(c=>!isClosed(c.status)).length;
   const closed = cases.filter(c=>isClosed(c.status)).length;
-  const docCount = t => docs.filter(d=>d.doc_type===t).length;
+  const docCount = t => docs.filter(d=>d.doc_type===t&&d.doc_status==='sent').length;
 
   const stateRows = ['Mississippi','Alabama','Tennessee','Bahamas','Florida (North)','Florida (South)','Georgia (North)','Georgia (South)']
     .map(s => { const sc = cases.filter(c=>c.state===s); return sc.length ? '<tr><td style="padding:4pt 8pt;border:0.5pt solid #ccc">' + s + '</td><td style="padding:4pt 8pt;border:0.5pt solid #ccc;text-align:center">' + sc.length + '</td><td style="padding:4pt 8pt;border:0.5pt solid #ccc;text-align:center">' + sc.filter(c=>!isClosed(c.status)).length + '</td><td style="padding:4pt 8pt;border:0.5pt solid #ccc;text-align:center">' + sc.filter(c=>isClosed(c.status)).length + '</td></tr>' : ''; })
@@ -1169,6 +1199,248 @@ function renderAll() {
   computeStats();
   computeAlerts();
   applyFilters();
+  if (['approvals','ready','documents'].includes(currentTab)) renderCurrentTab();
+}
+
+// ─── LETTERS ──────────────────────────────────────────────────────────────────
+const DOC_LABEL = { AllegationsReport: 'Allegations Report', CandD: 'C&D', CandDLift: 'C&D Lift', ProbationLetter: 'Probation Letter', SanctionLetter: 'Sanction Letter', DAF: 'DAF', ISR: 'ISR' };
+const STAGE = { draft: 'Draft', submitted: 'Waiting for approval', approved: 'Approved', sent: 'Sent' };
+const TO_HQ = ['AllegationsReport', 'DAF', 'ISR'];
+const SIGNER = { 'Regional Director': 'Southern Regional Director' };
+const LETTER_CSS = 'body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;color:#111}';
+const FORM_CSS = 'body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#111}h2{font-size:13pt;text-align:center;margin:0 0 4pt}h3{font-size:11pt;';
+const DOC_CSS = { DAF: FORM_CSS + 'margin:14pt 0 4pt;background:#ddd;padding:3pt 6pt}', ISR: FORM_CSS + 'margin:14pt 0 4pt;font-weight:bold}',
+  AllegationsReport: FORM_CSS + 'margin:14pt 0 6pt;font-weight:bold;text-transform:uppercase;border-bottom:1pt solid #ccc;padding-bottom:3pt}' };
+let letter = null;      // the open letter: { doc, body, start, queue, editing }
+let nextUp = {};        // letters fetched ahead of time, by doc_id
+let ticked = new Set(); // letters ticked in Ready to send
+
+function docLabel(d) { return DOC_LABEL[d.doc_type] || d.doc_type || '—'; }
+function approves() { return (me && me.can && me.can.approve) || []; }
+function byCase(a, b) { return a.case_id.localeCompare(b.case_id) || (a.submitted_date||'').localeCompare(b.submitted_date||'') || a.doc_id.localeCompare(b.doc_id); }
+function approvalQueue() { return allDocs.filter(d => d.doc_status === 'submitted' && approves().includes(d.doc_type)).sort(byCase); }
+function readyDocs() { return allDocs.filter(d => d.doc_status === 'approved').sort(byCase); }
+function findDoc(id) { return allDocs.concat(archivedDocs).find(d => d.doc_id === id); }
+function stageOf(d) { return STAGE[d.doc_status] ? d.doc_status : 'draft'; }
+function stageTag(d) { return '<span class="doc-status-tag ' + stageOf(d) + '">' + STAGE[stageOf(d)] + '</span>'; }
+function stageLine(d) {
+  if (d.doc_status === 'sent') return 'Sent ' + fmtDate(d.sent_date) + (d.approved_by ? ' · Approved by ' + d.approved_by : '');
+  if (d.doc_status === 'approved') return 'Approved by ' + d.approved_by + ' · ' + fmtDate(d.approved_date);
+  if (d.doc_status === 'submitted') return 'Submitted by ' + d.submitted_by + ' · ' + fmtDate(d.submitted_date);
+  return 'Prepared by ' + (d.generated_by||'—') + ' · ' + fmtDate(d.generated_date);
+}
+function docRow(d, showCase) {
+  return '<div class="doc-row"><div class="doc-row-top"><span class="doc-type-tag" style="text-transform:none">' + docLabel(d).replace('&', '&amp;') + '</span>' + stageTag(d) + '</div>' +
+    '<div class="doc-subject">' + (d.subject_name||'—') + (showCase ? ' — <span class="mono">' + d.case_id + '</span>' : '') + '</div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span class="doc-date">' + stageLine(d) + '</span>' +
+    '<span class="doc-actions"><button class="mark-sent-btn" onclick="openLetter(\'' + d.doc_id + '\')">Open</button></span></div>' +
+    (d.review_note && d.doc_status === 'draft' ? '<div class="doc-note"><strong>Sent back.</strong> ' + d.review_note + '</div>' : '') + '</div>';
+}
+function renderApprovals() {
+  const q = approvalQueue(), el = document.getElementById('cases-list');
+  if (!q.length) { el.innerHTML = '<div class="empty-state"><div class="icon">✅</div><p>Nothing is waiting for your approval.</p></div>'; return; }
+  el.innerHTML = '<div class="send-bar"><span style="flex:1">' + q.length + (q.length > 1 ? ' letters are' : ' letter is') + ' waiting for your approval.</span><button class="lbtn go" onclick="startReview()">Review one at a time</button></div>' + q.map(d => docRow(d, true)).join('');
+}
+function startReview() { const q = approvalQueue().map(d => d.doc_id); if (q.length) openLetter(q[0], q); }
+function renderReady() {
+  const q = readyDocs(), el = document.getElementById('cases-list');
+  ticked = new Set([...ticked].filter(id => q.some(d => d.doc_id === id)));
+  if (!q.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>No approved letters are waiting to be sent.</p></div>'; return; }
+  const was = document.getElementById('sent-date');
+  el.innerHTML = '<div class="person-help" style="margin-top:0">Download each letter and email it separately. Then tick the ones you sent, enter the date and record them. Anything you don’t tick stays here.</div>' +
+    '<div class="send-bar"><label><input type="checkbox" id="tick-all" onchange="tickAll(this.checked)"> All</label><span id="tick-count" style="flex:1"></span>' +
+    '<label>Date sent <input type="date" id="sent-date" max="' + todayISO() + '" value="' + (was ? was.value : '') + '"></label><button class="lbtn go" id="record-sent" onclick="recordSent()">Record as sent</button></div>' +
+    q.map(d => '<div class="doc-row send-row"><input type="checkbox" class="tick" value="' + d.doc_id + '" aria-label="' + docLabel(d).replace('&','&amp;') + ' for ' + d.subject_name + '"' + (ticked.has(d.doc_id) ? ' checked' : '') + ' onchange="tickOne(this)">' +
+      '<div class="who"><strong>' + d.subject_name + '</strong> · ' + docLabel(d).replace('&','&amp;') + ' · <span class="mono">' + d.case_id + '</span><br>' +
+      'To: ' + (d.subject_email || (TO_HQ.includes(d.doc_type) ? 'National Headquarters' : '<span style="color:#9B1C1C">No email on file</span>')) +
+      (d.cc_list ? '<br><span style="color:#666">Copies: ' + d.cc_list.split(' | ').join('; ') + '</span>' : '') + '<br><span class="doc-date">' + stageLine(d) + '</span></div>' +
+      '<span class="doc-actions"><button class="mark-sent-btn" onclick="openLetter(\'' + d.doc_id + '\')">Open</button><button class="mark-sent-btn" onclick="downloadLetter(\'' + d.doc_id + '\')">Download</button></span></div>').join('');
+  showTicks();
+}
+function showTicks() {
+  const all = document.querySelectorAll('.tick').length;
+  document.getElementById('tick-count').textContent = ticked.size + ' of ' + all + ' ticked';
+  document.getElementById('tick-all').checked = all > 0 && ticked.size === all;
+  document.getElementById('record-sent').disabled = !ticked.size;
+}
+function tickOne(b) { b.checked ? ticked.add(b.value) : ticked.delete(b.value); showTicks(); }
+function tickAll(on) { document.querySelectorAll('.tick').forEach(b => { b.checked = on; on ? ticked.add(b.value) : ticked.delete(b.value); }); showTicks(); }
+async function recordSent() {
+  const date = document.getElementById('sent-date').value;
+  if (!date) { toast('Enter the date these were sent.'); document.getElementById('sent-date').focus(); return; }
+  const n = ticked.size;
+  await act('markSent', { sent_date: date, letters: [...ticked].map(id => ({ doc_id: id, rev: findDoc(id).rev })) }, n + (n > 1 ? ' letters' : ' letter') + ' recorded as sent.');
+}
+
+// Letters are written by other people, so only plain formatting is let through: no scripts, links, forms or outside images.
+const OK_TAGS = new Set(['P','DIV','SPAN','BR','STRONG','B','EM','I','U','H1','H2','H3','H4','UL','OL','LI','TABLE','THEAD','TBODY','TR','TD','TH','FONT','SUB','SUP','HR']);
+const DROP_TAGS = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','TEMPLATE','NOSCRIPT','SVG','MATH','TITLE','HEAD','LINK','META','TEXTAREA','SELECT']);
+function safeLetter(html) {
+  const doc = new DOMParser().parseFromString(html || '', 'text/html');
+  (function walk(node) {
+    [...node.childNodes].forEach(n => {
+      if (n.nodeType === 3) return;
+      const tag = (n.nodeName || '').toUpperCase();
+      if (n.nodeType !== 1 || DROP_TAGS.has(tag)) { n.remove(); return; }
+      walk(n);
+      if (!OK_TAGS.has(tag)) { n.replaceWith(...n.childNodes); return; }
+      [...n.attributes].forEach(a => {
+        if (a.name === 'data-sig' && /^(letter|name)$/.test(a.value)) return;
+        if (/^(colspan|rowspan)$/.test(a.name) && /^\d{1,2}$/.test(a.value)) return;
+        if (a.name === 'style' && !/url\s*\(|expression|@import|position|\\|\/\*/i.test(a.value)) return;
+        n.removeAttribute(a.name);
+      });
+    });
+  })(doc.body);
+  return doc.body;
+}
+const UNSIGNED_TEXT = 'Signature is added when this is approved';
+function fillSignature(root, d) {
+  const signed = d.doc_status === 'approved' || d.doc_status === 'sent';
+  root.querySelectorAll('[data-sig]').forEach(el => {
+    el.textContent = ''; el.setAttribute('contenteditable', 'false');
+    if (!signed || !d.approved_by) { el.setAttribute('style', 'margin:6pt 0 2pt;color:#767676;font-style:italic'); el.textContent = UNSIGNED_TEXT; return; }
+    el.setAttribute('style', 'margin:6pt 0 2pt');
+    const name = root.ownerDocument.createElement('p'); name.setAttribute('style', "font-family:'Brush Script MT','Segoe Script',cursive;font-size:22pt;line-height:1.1;margin:0 0 2pt"); name.textContent = plain(d.approved_by); el.append(name);
+    if (el.dataset.sig === 'letter') { const t = root.ownerDocument.createElement('p'); t.setAttribute('style', 'margin:0'); t.textContent = SIGNER[d.approved_role] || plain(d.approved_role); el.append(t); }
+  });
+  return root;
+}
+function plain(v) { return new DOMParser().parseFromString(v || '', 'text/html').body.textContent; }
+// The stored text never holds a signature, only the place for one.
+function storedText(root) {
+  const c = root.cloneNode(true); fillSignature(c, { doc_status: 'draft' });
+  c.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable'));
+  return safeLetter(c.innerHTML).innerHTML;
+}
+function blanks(text) { return [...new Set((text.match(/\[[^\[\]]{3,90}\]/g) || []).map(x => x.slice(1, -1).trim()).filter(x => x !== 'Lead Investigator' && !/^X$/.test(x)))]; }
+
+async function fetchLetter(id) { const r = await DST.call('getLetter', { doc_id: id }); return { doc: clean(r.doc), body: r.body }; }
+async function openLetter(id, queue) {
+  const box = document.getElementById('letter-view');
+  letter = { owner: me.email, doc: findDoc(id), body: null, queue: queue || [], editing: false };
+  box.classList.add('open'); ask(null); drawLetter('Loading…');
+  try {
+    const got = await (nextUp[id] || fetchLetter(id)); delete nextUp[id];
+    if (!letter || letter.doc.doc_id !== id) return;
+    letter.doc = got.doc; letter.body = got.body; letter.editing = ['draft', 'submitted'].includes(got.doc.doc_status) && canEdit(got.doc) && !!got.body;
+    keepDoc(got.doc); drawLetter(); fillFrame();
+    const i = letter.queue.indexOf(id), n = letter.queue[i + 1];
+    if (i >= 0 && n && !nextUp[n]) { nextUp[n] = fetchLetter(n); nextUp[n].catch(() => { delete nextUp[n]; }); } // so "next" opens at once
+  } catch (e) { delete nextUp[id]; if (letter && letter.doc.doc_id === id) drawLetter(e.message, true); }
+}
+function canEdit(d) { return !archivedDocs.some(x => x.doc_id === d.doc_id) && d.doc_status !== 'sent' && (may('prepare') || approves().includes(d.doc_type)); }
+function keepDoc(d) { [allDocs, archivedDocs].forEach(list => { const i = list.findIndex(x => x.doc_id === d.doc_id); if (i >= 0) list[i] = d; }); }
+function frameBody() { const f = document.getElementById('letter-frame'); return f.contentDocument && f.contentDocument.body; }
+function fillFrame() {
+  const doc = document.getElementById('letter-frame').contentDocument, d = letter.doc;
+  doc.open(); doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style></style></head><body></body></html>'); doc.close();
+  doc.querySelector('style').textContent = (DOC_CSS[d.doc_type] || LETTER_CSS) + 'body{margin:0;padding:24px 28px;outline:none;word-wrap:break-word}';
+  if (!letter.body) { letter.start = ''; return; }
+  doc.body.innerHTML = safeLetter(letter.body).innerHTML; fillSignature(doc.body, d);
+  letter.start = storedText(doc.body); setEditable();
+}
+function setEditable() { const b = frameBody(); if (b) { if (letter.editing) b.setAttribute('contenteditable', 'true'); else b.removeAttribute('contenteditable'); } }
+function edited() { return !!(letter && letter.body && letter.editing && storedText(frameBody()) !== letter.start); }
+
+function drawLetter(msg, isErr) {
+  const d = letter.doc, i = letter.queue.indexOf(d.doc_id), mine = approves().includes(d.doc_type), locked = archivedDocs.some(x => x.doc_id === d.doc_id);
+  document.getElementById('letter-title').textContent = docLabel(d) + ' for ' + plain(d.subject_name);
+  document.getElementById('letter-sub').innerHTML = '<span class="mono">' + d.case_id + '</span> · ' + stageTag(d) + ' ' + stageLine(d) + (i >= 0 ? ' · <strong>' + (i + 1) + ' of ' + letter.queue.length + '</strong>' : '');
+  const m = [], add = (t, err) => m.push('<div' + (err ? ' class="err"' : '') + '>' + t + '</div>'), ready = letter.body !== null;
+  if (msg) add(esc(msg), isErr);
+  if (ready && !letter.body) add('This letter was made before the app saved letter text, so there is nothing to show. Prepare it again in the Letter Generator.');
+  if (d.review_note && d.doc_status === 'draft') add('<strong>Sent back.</strong> ' + d.review_note);
+  if (d.review_note && d.doc_status !== 'draft') add('<strong>Approved in the Regional Director’s place.</strong> ' + d.review_note);
+  if (ready && letter.body && d.doc_status !== 'sent') { const b = blanks(safeLetter(letter.body).textContent); if (b.length) add('<strong>Still blank:</strong> ' + esc(b.join(', '))); }
+  if (letter.editing && d.doc_status === 'approved') add('Saving a change cancels the approval. The letter goes back to be approved again.');
+  else if (letter.editing) add('You can type in the letter to change it.');
+  document.getElementById('letter-msg').innerHTML = m.join('');
+  const b = [], btn = (label, fn, go) => b.push('<button class="lbtn' + (go ? ' go' : '') + '" onclick="' + fn + '">' + label + '</button>');
+  if (ready && letter.body && !locked) {
+    btn(d.doc_status === 'approved' || d.doc_status === 'sent' ? 'Download' : 'Download DRAFT', 'downloadOpen()');
+    if (d.doc_status === 'approved' && !letter.editing && canEdit(d)) btn('Change this letter', 'startEdit()');
+    if ((d.doc_status === 'submitted' || d.doc_status === 'approved') && mine && !letter.editing || d.doc_status === 'submitted' && mine) btn('Send back', 'askReturn()');
+    b.push('<span class="gap"></span>');
+    if (letter.editing) btn('Save changes', 'saveOpen()', d.doc_status === 'approved');
+    if (d.doc_status === 'draft' && may('prepare')) btn('Submit for approval', 'submitOpen()', true);
+    if (i >= 0 && i < letter.queue.length - 1) btn('Skip', 'leave(nextLetter)');
+    if (d.doc_status === 'submitted' && mine) btn(i >= 0 && i < letter.queue.length - 1 ? 'Approve and next' : 'Approve', 'approveOpen()', true);
+  }
+  document.getElementById('letter-actions').innerHTML = b.join('');
+}
+function ask(html) { const a = document.getElementById('letter-ask'); a.style.display = html ? '' : 'none'; a.innerHTML = html || ''; if (html) { const t = a.querySelector('textarea'); if (t) t.focus(); } }
+function askReturn() { ask('<label for="ask-text" style="font-size:12px;font-weight:600">What needs to change?</label><textarea id="ask-text" rows="2"></textarea><button class="lbtn go" onclick="returnOpen()">Send back</button> <button class="lbtn" onclick="ask(null)">Cancel</button>'); }
+// Never drop typing without asking.
+function leave(then) {
+  if (!edited()) { ask(null); then(); return; }
+  ask('<div style="font-size:13px;margin-bottom:6px">You changed this letter and haven’t saved it.</div><button class="lbtn go" id="ask-save">Save changes</button> <button class="lbtn" id="ask-drop">Discard changes</button> <button class="lbtn" onclick="ask(null)">Keep editing</button>');
+  document.getElementById('ask-save').onclick = async () => { if (await saveOpen()) { ask(null); then(); } };
+  document.getElementById('ask-drop').onclick = () => { ask(null); then(); };
+}
+function closeLetter() { if (busy) return; if (!letter) { hideLetter(); return; } leave(finishLetter); }
+function finishLetter() { hideLetter(); refreshData(); }
+function hideLetter() { letter = null; nextUp = {}; document.getElementById('letter-view').classList.remove('open'); }
+function nextLetter() { const q = letter.queue, n = q[q.indexOf(letter.doc.doc_id) + 1]; if (n) openLetter(n, q); else finishLetter(); }
+function startEdit() { letter.editing = true; setEditable(); drawLetter(); }
+
+// Saves from the open letter update just that letter, so moving through a batch stays quick.
+async function change(action, extra) {
+  if (busy) return null;
+  busy = true; document.querySelectorAll('#letter-view button').forEach(b => b.disabled = true); document.body.style.cursor = 'progress';
+  let doc = null, err = '';
+  try { doc = clean((await DST.call(action, Object.assign({ doc_id: letter.doc.doc_id, rev: letter.doc.rev || '0' }, extra))).doc); }
+  catch (e) { err = e.message; if (e.code === 'DENIED') { showSignIn(e.message); } }
+  busy = false; document.body.style.cursor = ''; document.querySelectorAll('#letter-view button').forEach(b => b.disabled = false);
+  if (!letter) return null;
+  if (doc) { letter.doc = doc; keepDoc(doc); showForRole(); } else drawLetter(err, true);
+  return doc;
+}
+async function saveOpen() {
+  const text = storedText(frameBody());
+  if (text === letter.start) { toast('Nothing has changed.'); return true; }
+  const wasApproved = letter.doc.doc_status === 'approved';
+  if (!await change('saveLetter', { body: text })) return false;
+  letter.body = text; letter.start = text; drawLetter(); fillFrame();
+  toast(wasApproved ? 'Saved. The approval was cancelled.' : 'Changes saved.'); return true;
+}
+async function submitOpen() { if (edited() && !await saveOpen()) return; if (await change('submitLetter')) { toast('Submitted for approval.'); finishLetter(); } }
+async function approveOpen() {
+  const box = document.getElementById('ask-text');
+  if (letter.doc.doc_type === 'CandDLift' && me.role !== 'Regional Director' && !(box && box.dataset.for === 'approve' && box.value.trim())) {
+    ask('<label for="ask-text" style="font-size:12px;font-weight:600">Why are you approving this lift in place of the Regional Director?</label><textarea id="ask-text" data-for="approve" rows="2"></textarea><button class="lbtn go" onclick="approveOpen()">Approve</button> <button class="lbtn" onclick="ask(null)">Cancel</button>'); return;
+  }
+  const extra = { note: box && box.dataset.for === 'approve' ? box.value : '' };
+  if (edited()) extra.body = storedText(frameBody());
+  if (await change('approveLetter', extra)) { toast('Approved.'); ask(null); nextLetter(); }
+}
+async function returnOpen() {
+  const note = document.getElementById('ask-text').value.trim();
+  if (!note) { toast('Say what needs to change.'); return; }
+  if (edited()) { toast('Save or undo your changes to the letter first.', 5000); return; }
+  if (await change('returnLetter', { note })) { toast('Sent back.'); ask(null); nextLetter(); }
+}
+function letterFile(d) {
+  const w = plain(d.subject_name).replace(/[^A-Za-z0-9 \-]/g, '').trim().split(/\s+/), n = /-(\d+)$/.exec(d.doc_id);
+  const name = plain(d.chapter_name) === plain(d.subject_name) || w.length < 2 ? w.join('-') : w[w.length - 1] + '-' + w.slice(0, -1).join('-');
+  return (['approved', 'sent'].includes(d.doc_status) ? '' : 'DRAFT_') + d.case_id + '_' + d.doc_type + '_' + name + (n ? '_' + n[1] : '') + '.doc';
+}
+function saveWord(d, body) {
+  const final = ['approved', 'sent'].includes(d.doc_status), root = fillSignature(safeLetter(body), d);
+  root.querySelectorAll('[contenteditable],[data-sig]').forEach(e => { e.removeAttribute('contenteditable'); e.removeAttribute('data-sig'); });
+  const mark = final ? '' : '<p style="text-align:center;color:#C00000;font-weight:bold;border:1.5pt solid #C00000;padding:4pt;margin:0 0 12pt">DRAFT: NOT APPROVED, DO NOT SEND</p>';
+  const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>@page{size:letter;margin:1in}' +
+    (DOC_CSS[d.doc_type] || LETTER_CSS) + '</style></head><body>' + mark + root.innerHTML + mark + '</body></html>';
+  const u = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' })), a = document.createElement('a');
+  a.href = u; a.download = letterFile(d); a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+function downloadOpen() {
+  if (edited()) { toast('Save your changes first, so the download matches what is stored.', 5000); return; }
+  saveWord(letter.doc, letter.body);
+}
+async function downloadLetter(id) {
+  try { const g = await fetchLetter(id); if (g.doc.doc_status !== 'approved') { toast('This letter is no longer approved.', 5000); refreshData(); return; } saveWord(g.doc, g.body); }
+  catch (e) { toast(e.message, 6000); }
 }
 
 // ─── PEOPLE (Admin only) ──────────────────────────────────────────────────────
