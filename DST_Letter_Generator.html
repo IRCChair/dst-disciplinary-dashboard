@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DST Letter Generator — Southern Region</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,sans-serif;background:#F5F2EF}
+#loading{position:fixed;inset:0;background:#F5F2EF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9999}
+.spin{width:36px;height:36px;border:3px solid #E8E0E0;border-top-color:#8B1A1A;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+[contenteditable]:focus{outline:2px solid #8B1A1A22}
+textarea,select,input{font-family:inherit}
+.docprev h2{font-size:13pt;text-align:center;margin:0 0 4pt}
+.docprev h3{font-size:11pt;margin:14pt 0 4pt;background:#eee;padding:3pt 6pt}
+</style>
+</head>
+<body>
+<div id="loading">
+  <div class="spin"></div>
+  <div style="font-family:system-ui;color:#8B1A1A;font-size:17px;font-weight:500">Delta Sigma Theta — Letter Generator</div>
+  <div style="font-family:system-ui;color:#888;font-size:13px">Loading… first load takes about 5 seconds</div>
+</div>
+<div id="root"></div>
+<script>
+// ===== PASTE YOUR TWO VALUES BETWEEN THE QUOTES =====
+window.DST_CONFIG = {
+  API_URL:   'https://script.google.com/macros/s/AKfycbwo0tDF8SnIz5bgbhuunMKbMVs7tE4VL4hFoYBmYrpA1SbxuRiFprZXuOGEvAuWFD8v/exec',   // from Apps Script > Deploy. Starts https://script.google.com/ and ends /exec
+  CLIENT_ID: '840458562097-tutc4q1tbqenmrjildvedrljl9dn6ts5.apps.googleusercontent.com'    // from Google Cloud > Credentials. Ends .apps.googleusercontent.com
+};
+// ===== NOTHING BELOW NEEDS EDITING =====
+// Neither value is a password. Who can see what is decided by the USERS tab of the private Sheet.
+(function () {
+  var C = window.DST_CONFIG, KEY = 'dst_id_token', token = null, subs = [], ready = null;
+  var D = window.DST = { configured: /^https:\/\/script\.google\.com\/.+\/exec$/.test(C.API_URL) && /\.apps\.googleusercontent\.com$/.test(C.CLIENT_ID) };
+  function exp(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000; } catch (e) { return 0; } }
+  function set(t) { token = t; try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch (e) {} subs.forEach(function (f) { f(!!t); }); }
+  try { token = sessionStorage.getItem(KEY); } catch (e) {}
+  D.signedIn = function () { return !!token && exp(token) > Date.now() + 30000; };
+  D.onChange = function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; };
+  D.signOut = function () { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); set(null); };
+  function gis() {
+    return ready || (ready = new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client';
+      s.onload = function () { google.accounts.id.initialize({ client_id: C.CLIENT_ID, auto_select: true, callback: function (r) { set(r.credential); } }); ok(); };
+      s.onerror = function () { ready = null; no(new Error('Could not reach Google sign-in. Check your connection.')); };
+      document.head.appendChild(s);
+    }));
+  }
+  D.button = function (el) { return gis().then(function () { el.innerHTML = ''; google.accounts.id.renderButton(el, { theme: 'outline', size: 'medium', text: 'signin_with' }); }); };
+  D.newId = function () { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(); };
+  D.call = async function (action, payload) {
+    function bad(code, msg) { var e = new Error(msg); e.code = code; return e; }
+    if (!D.signedIn()) { set(null); throw bad('AUTH', 'Please sign in again. Your work on this page is still here.'); }
+    var res, j;
+    try { res = await fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: token, action: action, payload: payload || {} }) }); j = await res.json(); }
+    catch (e) { throw bad('NETWORK', 'Could not reach the case database. Nothing was confirmed as saved. Check your connection and try again.'); }
+    if (!j.ok) { if (j.code === 'AUTH') set(null); throw bad(j.code, j.message); }
+    return j.data;
+  };
+})();
+
+</script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone@7.23.9/babel.min.js" crossorigin
+  onload="document.getElementById('loading').style.display='none'"></script>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+// ─── VIOLATIONS DATABASE (CoC August 2025) ───────────────────────────────────
+const VIO = [
+  {s:1,c:"1A",d:"Unexcused absence from two consecutive National Conventions.",ch:"Probation for 1 Year, Fine $500 and Required Rehabilitation Plan",m:null,ap:null},
+  {s:1,c:"1B",d:"Unexcused absence from two consecutive Regional Conferences.",ch:"Probation for 1 Year, Fine $500 and Required Rehabilitation Plan",m:null,ap:null},
+  {s:1,c:"1C",d:"Failure to comply with written rulings based on the Governing documents, administrative resources and tools as decreed by any of the following: Regional Director, the Scholarship and Standards Committee, the International President, or Grand Chapter.",ch:"Suspension for 6 Months and Rehabilitation Plan; Fine $250",m:"Suspension for 6 Months and Rehabilitation Plan Fine $250",ap:null},
+  {s:1,c:"1D",d:"Failure to submit to the Scholarship and Standards Committee, for approval, a copy of the Rules of Order Form and Chapter Policies and Procedures.",ch:"Probation for 6 Months, Fine $250 and Required Rehabilitation Plan",m:"Probation for 6 Months Fine $250 and Required Rehabilitation Plan",ap:null},
+  {s:1,c:"1E",d:"Failure to give the Regional Director evidence of chapter programs consistent with the national programs.",ch:"Probation for 6 months, Fine $250 and Required Rehabilitation Plan",m:null,ap:null},
+  {s:1,c:"1F",d:"Failure to submit required forms, reports and records (excluding financial forms included in Section 5) to National Headquarters and/or the Regional Officers and/or beginning any activities without having received a Corporate Compliance Letter.",ch:"Probation for 6 months, Fine $250 and Required Rehabilitation Plan",m:"Probation for 6 Months and Required Rehabilitation Plan Fine $250",ap:null},
+  {s:1,c:"1G",d:"Failure to comply with any policies, procedures, rules and/or regulations of the Sorority and/or college/university. (Failure to follow Membership Intake policies and procedures will result in more severe sanctions specified in Section 8.)",ch:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",m:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",ap:null},
+  {s:1,c:"1H",d:"Failure to comply with the Sorority's approved Performance Presentation Guidelines, including but not limited to step shows, strolls, yard shows, New Initiate Presentation (NIP), Delta Public Reveal (DPR), etc. for all chapters.",ch:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",m:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",ap:null},
+  {s:1,c:"1I",d:"Attending any meetings/gatherings/information sessions of any kind for any reasons not authorized (i.e. unauthorized meeting by collegiate chapter or an alumnae chapter). This may include meeting without an advisor present, holding meetings prior to notice of compliance, etc.",ch:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",m:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",ap:null},
+  {s:1,c:"1J",d:"Failure to comply with the Sorority's approved Alcohol and Illegal Drug Usage policy. (Failure to follow Membership Intake policies and procedures will result in more severe sanctions specified in Section 8.)",ch:"Probation for 6 Months, Required training on Alcohol & Illegal Drug Usage policy, No alcohol events for 1 year, Fine $500",m:"Probation for 6 Months, Required training on Alcohol & Illegal Drug Usage policy, Fine $500",ap:null},
+  {s:2,c:"2A",d:"Improper or illegal use of the Sorority's intellectual property (including any derivative of its name, other word marks, logos, symbols, Crest/Seal) for non-commercial purposes.",ch:"Suspension for 6 Months, Rehabilitation Plan, Fine $250",m:"Suspension for 6 Months, Rehabilitation Plan, Fine $250",ap:"Barred for 1 Year from Membership"},
+  {s:2,c:"2B",d:"Improper or illegal use of the Sorority's intellectual property for commercial purposes, including manufacture, marketing, and/or sale of paraphernalia without having been granted a license.",ch:"Suspension for 2 Years, Fine $1,000 and Required Rehabilitation Plan",m:"Suspension for 2 Years and purchase of license is not granted. Fine $1,000",ap:null},
+  {s:2,c:"2C",d:"Misuse of Official Sorority symbols, emblems or regalia as described in the latest Protocol and Traditions Manual and/or in the Sorority's Notice Regarding Intellectual Property Use.",ch:"Suspension for 6 Months, Rehabilitation Plan, Fine $250",m:"Suspension for 6 Months, Rehabilitation Plan, Fine $250",ap:null},
+  {s:2,c:"2D",d:"Chapters that use vendors who are 'not approved' to sell or otherwise market Delta merchandise and/or paraphernalia at sorority functions, events/trade shows.",ch:"Suspension for 1 Year, Rehabilitation Plan, Fine $500",m:"Suspension for 1 Year, Rehabilitation Plan, Fine $500",ap:null},
+  {s:3,c:"3A",d:"Violations of the Delta Technology Guidelines.",ch:"Probation for 1 Year, Fine $500",m:"Probation for 1 Year, Fine $500",ap:"Barred for 1 Year from Membership"},
+  {s:3,c:"3B",d:"Unauthorized release/disclosing of information from Grand Chapter's and/or chapter membership roster or other proprietary chapter information.",ch:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",m:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",ap:null},
+  {s:3,c:"3C",d:"Unauthorized acquisition, disclosure, or distribution of confidential membership or financial information. Improper use of the organization's membership data through misuse of proprietary computer software.",ch:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",m:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",ap:"Barred for Life from Membership"},
+  {s:3,c:"3D",d:"Unauthorized access, use, or exporting of electronic proprietary computer software (e.g., Online Dues, Online Registration, Membership Verification) via any method.",ch:"Suspension for 1 Year, Rehabilitation Plan, Fine $500",m:"Suspension for 1 Year, Rehabilitation Plan, Fine $500",ap:null},
+  {s:3,c:"3E",d:"Origination or circulation of any false or misleading information, obscene language, or patented material that violates or is contrary to the Delta Technology Guidelines.",ch:"Suspension for 5 Years, Rehabilitation Plan; Fine $2,500",m:"Suspension for 5 Years, Rehabilitation Plan, Fine $2,500; or Expulsion",ap:"Barred for Life from Membership"},
+  {s:3,c:"3F",d:"Use of social media to defame, slander, embarrass/humiliate which also includes any form of cyberbullying: a soror, chapter, applicant/pyramid/candidate, the Sorority, other groups or organizations.",ch:"Suspension for 5 Years, Fine $2,500, Rehabilitation Plan",m:"Suspension for 5 Years, Rehabilitation Plan, Fine $2,500 or Expulsion",ap:"Barred for Life from Membership"},
+  {s:3,c:"3G",d:"Use of mass communication to disseminate and discuss confidential information such as decisions made at chapter meetings, and voting on candidates.",ch:"Suspension for 5 Years, Fine $2,500 and Required Rehabilitation Plan",m:"Suspension for 5 Years, Fine $2,500 and Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:3,c:"3H",d:"Unauthorized recording (audio or visual) without expressed approval of those being recorded and subject to legal notification due to local, state and/or federal laws.",ch:"Suspension for 5 Years, Fine $2,500, Required Rehabilitation Plan, or Charter Revocation",m:"Suspension for 5 Years, Fine $2,500 and Required Rehabilitation Plan, or Expulsion",ap:"Barred for 3 Years from Membership"},
+  {s:4,c:"4A",d:"Refusal to cooperate with investigations, or interference with investigations, including but not limited to, failing to provide, destroying, or hiding information during an investigation of a violation.",ch:"Suspension for 5 Years, Fine $2,500, Required Rehabilitation Plan or Charter Revocation",m:"Suspension for 5 Years, Fine $2,500, Required Rehabilitation Plan or Expulsion",ap:"Barred for 5 Years from Membership"},
+  {s:4,c:"4B",d:"Any egregious act that defames the Sorority or another soror—including acts of violence (e.g., assault, manslaughter, murder, attempted murder), financial crimes (e.g., fraud, theft, embezzlement), or distribution/access of pornography via Delta systems.",ch:"Suspension for 5 years, Fine $2,500, Required Rehabilitation Plan, or Charter Revocation",m:"Suspension for 5 years, Fine $2,500, Required Rehabilitation Plan, or Expulsion",ap:"Barred for Life from Membership"},
+  {s:4,c:"4C",d:"Exposure of Delta secrets and confidential documents intended solely for members of Delta Sigma Theta.",ch:"Suspension for 5 Years, Fine $2,500, Required Rehabilitation Plan or Charter Revocation",m:"Suspension for 5 Years, Fine $2,500, Required Rehabilitation Plan or Expulsion",ap:"Barred for Life from Membership"},
+  {s:4,c:"4D",d:"Accepting/giving gifts or items to/from any person(s) for the purpose of gaining acceptance, special treatment, and/or access to membership into the Sorority.",ch:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",m:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:4,c:"4E",d:"Influencing or attempting to influence another person to violate the Code of Conduct.",ch:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",m:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:4,c:"4F",d:"Misuse of Sorority's letterhead.",ch:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",m:"Suspension for 6 Months, Fine $250 and Required Rehabilitation Plan",ap:null},
+  {s:4,c:"4G",d:"Unauthorized use of College/University records or properties.",ch:"Suspension for 5 years, Fine $2,500, Required Rehabilitation Plan or Charter Revocation",m:"Suspension for 5 years, Fine $2,500, Required Rehabilitation Plan or Expulsion",ap:"Barred for Life from Membership"},
+  {s:4,c:"4H",d:"Failure to adhere to guidelines of the Code of Conduct while on Cease and Desist, sanction directive, probation or suspension.",ch:"Suspension for 5 years, Fine $2,500, Required Rehabilitation Plan, Charter Revocation",m:"Suspension for 5 years, Fine $2,500, Required Rehabilitation Plan, Expulsion",ap:null},
+  {s:4,c:"4I",d:"Repeated violations of the Code of Conduct for the same violation.",ch:"Suspension for 5 Years, Fine $2,500; or Charter Revocation, and Required Rehabilitation Plan",m:"Suspension for 5 Years, Fine $2,500; or Expulsion, and Required Rehabilitation Plan",ap:null},
+  {s:5,c:"5A",d:"Failure to perform the duties of a fiscal officer as outlined in the Chapter Management Handbook, Fiscal Officers Manual, Chapter Policies and Procedures, and other governing documents.",ch:null,m:"Suspension (from the effective year through the end of the ensuing term). Removal from office. Prohibited from serving as a fiscal officer for the current and ensuing term. Fine $500; and Required Rehabilitation Plan.",ap:null},
+  {s:5,c:"5B",d:"Failure to submit the Annual Financial Report and Federal Income Tax Group Return Authorization form by the required deadline.",ch:"Probation for 1 Year, Fine $500 and Required Rehabilitation Plan. (May also be subject to IRS fines up to $5,000.)",m:null,ap:null},
+  {s:5,c:"5C",d:"Failure to submit Annual Audit Report (IAR-1 Form): by required deadline; 30–90 days late; or over 90 days late.",ch:"Fine $200 (by deadline); Fine $300 (30–90 days late); Suspension for 1 year, Fine $500, Required Rehabilitation Plan (over 90 days)",m:null,ap:null},
+  {s:5,c:"5D",d:"Failure to follow Grand Chapter's financial policies and procedures that may or may not result in loss or misappropriation of Sorority funds.",ch:null,m:"Suspension for 2 Years, Fine $1,000, Removal from office, Ineligible for election to any National, Regional, or Chapter office",ap:null},
+  {s:5,c:"5E",d:"Theft, fraud, embezzlement of funds, destruction of property of others, or the aiding and abetting of these acts.",ch:null,m:"Referred to local, state or federal law enforcement. Suspension for 10 Years, Fine $5,000 plus restitution. Removal from office and ineligible for election to any National, Regional, or Chapter office, or Expulsion.",ap:null},
+  {s:6,c:"6A",d:"Not conducting/participating in a Transition of Officers process (transitioning all property at the end of term).",ch:null,m:"Required DID: Chapter Management. Fine $250",ap:null},
+  {s:6,c:"6B",d:"Failure to perform the duties of the office or position to which you have been elected (includes elected officers, committee chairs, and committee members).",ch:null,m:"Suspension for 3 Years, Removal from office, Fine $1,500 and Required Rehabilitation Plan",ap:null},
+  {s:6,c:"6C",d:"Failure to perform the duties of the office or position to which you have been appointed (includes appointed officers, committee chairs, committee members, and advisors).",ch:null,m:"Removal from office or position",ap:null},
+  {s:6,c:"6D",d:"Failure to follow directives given by the International President, National First Vice President, and/or the Regional Director.",ch:null,m:"Suspension for 3 Years, Removal from office, Fine $1,500 and Required Rehabilitation Plan",ap:null},
+  {s:7,c:"7A",d:"Fighting (except in matters of self-defence).",ch:null,m:"Suspension for 5 Years, Fine $2,500, Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:7,c:"7B",d:"An assault that attacks the character of another member or person.",ch:null,m:"Suspension for 3 Years, Fine $1,500, and Required Rehabilitation Plan",ap:null},
+  {s:7,c:"7C",d:"Verbal abuse: threats, foul or demeaning language that is aggressive and insulting and/or is delivered in a hostile tone and/or volume.",ch:null,m:"Suspension for 1 Year, Fine $500, and Required Rehabilitation Plan",ap:"Barred for 1 Year from Membership"},
+  {s:7,c:"7D",d:"Forgery, falsification, cheating, alteration, or misuse of Delta documents, records, or identification cards.",ch:null,m:"Suspension for 5 Years, Fine $2,500, and Required Rehabilitation Plan",ap:"Barred for 5 Years from Membership"},
+  {s:7,c:"7E",d:"Fraudulent acts, such as dishonesty, false representation by words or conduct, misleading statements, concealment of information, or deception.",ch:null,m:"Suspension for 3 Years, Fine $1,500, and Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:7,c:"7F",d:"Accepting/giving gifts and/or items to any person(s) for the purpose of gaining acceptance, special treatment, and/or access to membership into the sorority.",ch:null,m:"Suspension for 3 Years, Fine $1,500, and Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:7,c:"7G",d:"Disorderly/Disruptive Conduct that disturbs the peace (e.g., public drunkenness, loitering, harassing phone calls).",ch:null,m:"Suspension for 3 Years, Fine $1,500, and Required Rehabilitation Plan",ap:null},
+  {s:7,c:"7H",d:"Any public display that may cause embarrassment for the Sorority, by the member or soror, including shows, social media postings, presentations, or performances of any kind.",ch:"Suspension for 1 Year, Fine $1,000",m:"Suspension for 1 Year, Fine $1,000 and Required Rehabilitation Plan",ap:null},
+  {s:8,c:"8A",d:"Participation in pre-initiation and/or post-initiation activities identified as illegal membership intake and/or underground activities (underground is anything that is in addition to or contrary to approved activities).",ch:"Suspension for 5 Years, Fine $2,500 and Required Rehabilitation Plan",m:"Suspension for 5 Years, Fine $2,500 and Required Rehabilitation Plan",ap:"Barred for 5 Years from Membership"},
+  {s:8,c:"8B",d:"Holding meetings/gatherings/information sessions of any kind with a prospective applicant(s), candidate(s), or pyramid(s) for any reason not approved and/or inconsistent with the procedures of the Membership Intake process.",ch:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",m:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",ap:null},
+  {s:8,c:"8C",d:"Attending unauthorized meetings/gatherings/information sessions of any kind for any reason before, during, or after the Membership Intake Process.",ch:null,m:null,ap:"Barred for 3 Years from Membership"},
+  {s:8,c:"8D",d:"Beginning any Membership Intake preparatory activities without prior written authorization from the Regional Director and/or National Headquarters.",ch:"Suspension for 1 Year, Fine $500 and Required Rehabilitation Plan",m:"Suspension for 1 Year, Fine $500 and Required Rehabilitation Plan",ap:null},
+  {s:8,c:"8E",d:"Failure to follow prescribed guidelines of the Membership Intake Program after having been approved to conduct Membership Intake.",ch:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",m:"Suspension for 3 Years, Fine $1,500 and Required Rehabilitation Plan",ap:null},
+  {s:8,c:"8F",d:"Failure to follow prescribed guidelines for the Membership Intake Program New Initiate Presentation (NIP).",ch:"Suspension for 6 months, Fine $250 and Required Rehabilitation Plan",m:"Suspension for 6 months, Fine $250 and Required Rehabilitation Plan",ap:null},
+  {s:8,c:"8G",d:"Failure to report orally and/or in writing the knowledge of any action in violations of the Membership Intake Program (had knowledge of violation(s) but not present at activities).",ch:null,m:"Suspension for 1 Year, Fine $500 and Required Rehabilitation Plan",ap:"Barred for 1 Year from Membership"},
+  {s:8,c:"8H",d:"Forgery, falsification, cheating, alteration, or misuse of any material required for membership into the sorority.",ch:"Suspension for 5 Year, Fine $2,500 and Required Rehabilitation Plan",m:"Suspension for 5 Year, Fine $2,500 and Required Rehabilitation Plan",ap:"Barred for 5 Years from Membership"},
+  {s:8,c:"8I",d:"Activities found in violation of policies, rules and regulation, in which sanctions are levied by the college or university where the chapter is located. The sorority's sanction will be aligned with that of the college/university, unless the sorority's sanction is higher.",ch:"Sanction time, sanction fine, and Rehabilitation Plan will follow the sorority's standard",m:"Sanction time, sanction fine, and Rehabilitation Plan will follow the sorority's standard",ap:"Sanction time will follow the sorority's standard"},
+  {s:8,c:"8J",d:"Any public display that may create embarrassment for the Sorority, a member, soror, applicant, candidate or pyramid, including shows, presentation, social media postings or performances of any kind.",ch:"Suspension for 1 Year, Fine $500 and Required Rehabilitation Plan",m:"Suspension for 1 Year, Fine $500 and Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:8,c:"8K",d:"Failure to comply with the Sorority's approved Alcohol and Illegal Drug Usage policy (Membership Intake context).",ch:"Probation for 6 Months; Required Training on Alcohol and Illegal Drug Usage policy, No alcohol events for 1 year; Fine $500 and Required Rehabilitation Plan",m:"Probation for 6 Months; Required Training on Alcohol and Illegal Drug Usage policy, Fine $250 and Required Rehabilitation Plan",ap:"Barred for 1 Year from Membership"},
+  {s:8,c:"8L",d:"Individual not currently listed on the roster of a chapter but found to have participated in unauthorized activities of said chapter.",ch:null,m:"Member: 10 years, $5,000 Fine, Required Rehabilitation Plan. Non-Chapter Member: Expulsion",ap:null},
+  {s:9,c:"9A",d:"Physical Hazing such as paddling, beating, slapping, kicking, pushing, blindfolding, sleep deprivation, exercise of any kind, duck-walking, tearing of clothes, disrupting hair styles, damaging hair, consuming alcohol, forcing the use of drugs and/or alcohol, eating 'Delta Food', eating of any substances, restricting personal hygiene, consuming vile substance or smearing on skin, burning, branding, bruising of skin, binge drinking, drinking games, displaying nudity with physical endurance, creating excessive fatigue, water intoxication, exposure to cold weather or extreme heat, etc.",ch:"Charter Revocation and Prosecution as deemed by State Law",m:"Expulsion and Prosecution as deemed by State Law",ap:"Barred for Life from Membership"},
+  {s:9,c:"9B",d:"Emotional Hazing such as deception, assigning demerits, silence periods with implied threats, depriving one of privileges, requiring applicants/candidates/pyramids/new members to perform duties not assigned to others, socially isolating, forcing others to wear embarrassing or humiliating clothes in public, name calling, coercing others to perform demeaning stunts or skits, demanding servitude such as shopping, cooking, and test taking for others.",ch:"Suspension for 10 years, $5,000 fine, Required Rehabilitation Plan or Charter Revocation",m:"Suspension for 10 Years, Fine $5,000, Required Rehabilitation Plan; or Expulsion",ap:"Barred for 5 Years from Membership"},
+  {s:9,c:"9C",d:"Unauthorized Travel or Work such as a road trip that would require a member, soror, applicant, candidate or pyramid to travel extreme distances or under hazardous conditions.",ch:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan or Charter Revocation",m:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan or Expulsion",ap:"Barred for 5 Years from Membership"},
+  {s:9,c:"9D",d:"Gift Presentations — To require or cajole the giving of gifts from new initiates to the chapter or chapter member(s); any presentation to any fraternal or Greek organizations.",ch:"Suspension for 3 Years or Fine $1,500; and Required Rehabilitation Plan",m:"Suspension for 3 Years or Fine $1,500; and Required Rehabilitation Plan",ap:"Barred for 3 Years from Membership"},
+  {s:9,c:"9E",d:"Failure to Report Hazing activities in writing whether you were present or not present.",ch:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan",m:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan",ap:"Barred for 5 Years from Membership"},
+  {s:9,c:"9F",d:"Refusal to cooperate or being non-responsive to inquiries regarding investigations.",ch:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan",m:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan",ap:"Barred for 5 Years from Membership"},
+  {s:9,c:"9G",d:"Failure to Report Participation and/or Attendance of a member or soror at any non-Delta activity where hazing takes place.",ch:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan",m:"Suspension for 5 Years, Fine $2,500; and Required Rehabilitation Plan",ap:null},
+  {s:9,c:"9H",d:"Individual not currently listed on the roster of a chapter but found to have participated in unauthorized activities of said chapter.",ch:"Member: 10 years, $5,000 Fine, Required Rehabilitation Plan. Non-Chapter Member: Expulsion",m:"Member: 10 years, $5,000 Fine, Required Rehabilitation Plan. Non-Chapter Member: Expulsion",ap:null},
+  {s:10,c:"10A",d:"Members/sorors who file a lawsuit against the Grand Chapter, any of its chapters, or any of its National Officers or National Board of Director members that is deemed frivolous by a court of law.",ch:null,m:"Suspension for 3 Years and Responsible for all defendant's attorney fees, and Required Rehabilitation Plan",ap:null},
+  {s:10,c:"10B",d:"Applicant(s), candidate(s), and pyramid(s) who file a frivolous lawsuit against the Grand Chapter, any of its chapters, or any of its National Officers or National Board of Director members.",ch:null,m:null,ap:"Barred for 3 Years from Membership and Responsible for all defendant's attorney fees"},
+];
+
+const SEC={1:"Violation of Sorority Governing Documents",2:"Intellectual Properties",3:"Information and Communications",4:"Ethical Responsibility",5:"Fiduciary Responsibility",6:"Dereliction of Duties",7:"Inappropriate Behavior",8:"Membership Intake Violations",9:"Hazing",10:"Lawsuits"};
+
+// ─── CHAPTER / MEMBER DATA ────────────────────────────────────────────────────
+const STATES=["Mississippi","Alabama","Tennessee","Bahamas","Florida (North)","Florida (South)","Georgia (North)","Georgia (South)"];
+
+const CHAPTERS=[
+  {name:"Alpha Gamma",num:"0042",state:"Mississippi",school:"State University",addr1:"100 University Drive",city:"Collegetown",st:"MS",zip:"39401",email:"alphagamma@chapter.dst.org",pres:"Jordan Williams",presEmail:"jwilliams@stateuniversity.edu",members:[
+    {num:"012345",name:"Taylor Brown",addr1:"201 Dorm Hall",city:"Collegetown",st:"MS",zip:"39401",email:"tbrown@stateuniversity.edu"},
+    {num:"012346",name:"Morgan Davis",addr1:"202 Dorm Hall",city:"Collegetown",st:"MS",zip:"39401",email:"mdavis@stateuniversity.edu"},
+    {num:"012347",name:"Casey Wilson",addr1:"203 Dorm Hall",city:"Collegetown",st:"MS",zip:"39401",email:"cwilson@stateuniversity.edu"},
+    {num:"012348",name:"Avery Thomas",addr1:"204 Dorm Hall",city:"Collegetown",st:"MS",zip:"39401",email:"athomas@stateuniversity.edu"},
+    {num:"012349",name:"Jordan Campbell",addr1:"300 Oak Street",city:"Collegetown",st:"MS",zip:"39401",email:"jcampbell@stateuniversity.edu"},
+    {num:"012350",name:"Destiny Washington",addr1:"401 Pine Avenue",city:"Collegetown",st:"MS",zip:"39401",email:"dwashington@stateuniversity.edu"},
+  ]},
+  {name:"Beta Delta",num:"0078",state:"Mississippi",school:"Community College",addr1:"200 College Blvd",city:"Riverside",st:"MS",zip:"39402",email:"betadelta@chapter.dst.org",pres:"Sage Johnson",presEmail:"sjohnson@commcollege.edu",members:[
+    {num:"023456",name:"Riley Martinez",addr1:"300 Campus Way",city:"Riverside",st:"MS",zip:"39402",email:"rmartinez@commcollege.edu"},
+    {num:"023457",name:"Quinn Moore",addr1:"301 Campus Way",city:"Riverside",st:"MS",zip:"39402",email:"qmoore@commcollege.edu"},
+  ]},
+  {name:"Gamma Epsilon",num:"0115",state:"Alabama",school:"Technical University",addr1:"500 Tech Drive",city:"Huntsville",st:"AL",zip:"35801",email:"gammaepsilon@chapter.dst.org",pres:"Drew Anderson",presEmail:"danderson@techuniversity.edu",members:[
+    {num:"034567",name:"Skyler Robinson",addr1:"600 Campus Blvd",city:"Huntsville",st:"AL",zip:"35801",email:"srobinson@techuniversity.edu"},
+    {num:"034568",name:"Blake Harris",addr1:"601 Campus Blvd",city:"Huntsville",st:"AL",zip:"35801",email:"bharris@techuniversity.edu"},
+    {num:"034569",name:"Jordan Clark",addr1:"602 Campus Blvd",city:"Huntsville",st:"AL",zip:"35801",email:"jclark@techuniversity.edu"},
+    {num:"034570",name:"Brianna Jackson",addr1:"700 Highland Drive",city:"Huntsville",st:"AL",zip:"35801",email:"bjackson@techuniversity.edu"},
+    {num:"034571",name:"Monique Thompson",addr1:"702 Highland Drive",city:"Huntsville",st:"AL",zip:"35802",email:"mthompson@techuniversity.edu"},
+  ]},
+  {name:"Delta Zeta",num:"0203",state:"Tennessee",school:"State College",addr1:"700 Academic Ave",city:"Nashville",st:"TN",zip:"37201",email:"deltazeta@chapter.dst.org",pres:"Reese Walker",presEmail:"rwalker@statecollege.edu",members:[
+    {num:"045678",name:"Cameron Lewis",addr1:"800 Residence Hall",city:"Nashville",st:"TN",zip:"37201",email:"clewis@statecollege.edu"},
+    {num:"045679",name:"Peyton Young",addr1:"801 Residence Hall",city:"Nashville",st:"TN",zip:"37201",email:"pyoung@statecollege.edu"},
+    {num:"045680",name:"Tiffany Anderson",addr1:"900 College Lane",city:"Nashville",st:"TN",zip:"37202",email:"tanderson@statecollege.edu"},
+    {num:"045681",name:"Keisha Williams",addr1:"901 College Lane",city:"Nashville",st:"TN",zip:"37202",email:"kwilliams@statecollege.edu"},
+  ]},
+  {name:"Epsilon Alpha",num:"0251",state:"Bahamas",school:"Island University",addr1:"1 University Road",city:"Nassau",st:"BS",zip:"00000",email:"epsilonalpha@chapter.dst.org",pres:"Alex Brown",presEmail:"abrown@islanduniversity.edu",members:[
+    {num:"056789",name:"Jamie Green",addr1:"2 Campus Lane",city:"Nassau",st:"BS",zip:"00000",email:"jgreen@islanduniversity.edu"},
+    {num:"056790",name:"Simone Clarke",addr1:"10 Bay Street",city:"Nassau",st:"BS",zip:"00000",email:"sclarke@islanduniversity.edu"},
+    {num:"056791",name:"Nadine Rolle",addr1:"12 Bay Street",city:"Nassau",st:"BS",zip:"00000",email:"nrolle@islanduniversity.edu"},
+  ]},
+  {name:"Zeta Beta",num:"0312",state:"Florida (North)",school:"Northern Florida University",addr1:"900 University Pkwy",city:"Tallahassee",st:"FL",zip:"32301",email:"zetabeta@chapter.dst.org",pres:"Dana Scott",presEmail:"dscott@nfu.edu",members:[
+    {num:"067890",name:"Robin Adams",addr1:"1000 Dorm Row",city:"Tallahassee",st:"FL",zip:"32301",email:"radams@nfu.edu"},
+    {num:"067891",name:"Terry Nelson",addr1:"1001 Dorm Row",city:"Tallahassee",st:"FL",zip:"32301",email:"tnelson@nfu.edu"},
+    {num:"067892",name:"Chantel Robinson",addr1:"1100 University Blvd",city:"Tallahassee",st:"FL",zip:"32302",email:"crobinson@nfu.edu"},
+    {num:"067893",name:"Latasha Brooks",addr1:"1102 University Blvd",city:"Tallahassee",st:"FL",zip:"32302",email:"lbrooks@nfu.edu"},
+  ]},
+  {name:"Eta Gamma",num:"0389",state:"Florida (South)",school:"Southern Florida College",addr1:"1100 College Way",city:"Miami",st:"FL",zip:"33101",email:"etagamma@chapter.dst.org",pres:"Kim White",presEmail:"kwhite@sfc.edu",members:[
+    {num:"078901",name:"Sam Torres",addr1:"1200 Campus Drive",city:"Miami",st:"FL",zip:"33101",email:"storres@sfc.edu"},
+    {num:"078902",name:"Chris Hall",addr1:"1201 Campus Drive",city:"Miami",st:"FL",zip:"33101",email:"chall@sfc.edu"},
+  ]},
+  {name:"Theta Delta",num:"0441",state:"Georgia (North)",school:"Northern Georgia University",addr1:"1300 University Ave",city:"Atlanta",st:"GA",zip:"30301",email:"thetadelta@chapter.dst.org",pres:"Pat Evans",presEmail:"pevans@ngu.edu",members:[
+    {num:"089012",name:"Jan Mitchell",addr1:"1400 Residence Hall",city:"Atlanta",st:"GA",zip:"30301",email:"jmitchell@ngu.edu"},
+    {num:"089013",name:"Lee Roberts",addr1:"1401 Residence Hall",city:"Atlanta",st:"GA",zip:"30301",email:"lroberts@ngu.edu"},
+    {num:"089014",name:"Alexis Freeman",addr1:"1500 Campus Drive",city:"Atlanta",st:"GA",zip:"30302",email:"afreeman@ngu.edu"},
+    {num:"089015",name:"Tamara Price",addr1:"1501 Campus Drive",city:"Atlanta",st:"GA",zip:"30302",email:"tprice@ngu.edu"},
+  ]},
+  {name:"Iota Epsilon",num:"0508",state:"Georgia (South)",school:"Southern Georgia College",addr1:"1500 College Blvd",city:"Savannah",st:"GA",zip:"31401",email:"iotaepsilon@chapter.dst.org",pres:"Frances Campbell",presEmail:"fcampbell@sgc.edu",members:[
+    {num:"090123",name:"Terry Parker",addr1:"1600 Dorm Ave",city:"Savannah",st:"GA",zip:"31401",email:"tparker@sgc.edu"},
+    {num:"090124",name:"Reese Collins",addr1:"1601 Dorm Ave",city:"Savannah",st:"GA",zip:"31401",email:"rcollins@sgc.edu"},
+    {num:"090125",name:"Danielle Foster",addr1:"1700 College Avenue",city:"Savannah",st:"GA",zip:"31402",email:"dfoster@sgc.edu"},
+    {num:"090126",name:"Erica Simmons",addr1:"1701 College Avenue",city:"Savannah",st:"GA",zip:"31402",email:"esimmons@sgc.edu"},
+  ]},
+];
+
+// ─── SETTINGS ─────────────────────────────────────────────────────────────────
+const DEFAULT_SETTINGS={
+  rd:{name:"",title:"Director, Southern Region",addr1:"",city:"",state:"",zip:"",email:"",sigImg:null},
+  rep:{name:"",title:"Representative, Southern Region",addr1:"",city:"",state:"",zip:"",email:""},
+  coords:{
+    "Mississippi":{name:"",email:""},"Alabama":{name:"",email:""},"Tennessee":{name:"",email:""},
+    "Bahamas":{name:"",email:""},"Florida (North)":{name:"",email:""},"Florida (South)":{name:"",email:""},
+    "Georgia (North)":{name:"",email:""},"Georgia (South)":{name:"",email:""},
+  },
+  nat:{vp:"Rosie Allen-Herring",ss:"Sabrina Polote",ipp:"T. Elaine Johnson"},
+  extraChapters:[],
+  verified:null,
+};
+
+function loadSettings(){try{const s=localStorage.getItem("dst_s4");return s?JSON.parse(s):null;}catch(e){return null;}}
+function saveSettings(s){try{localStorage.setItem("dst_s4",JSON.stringify(s));}catch(e){}}
+
+// ─── UTILITIES ────────────────────────────────────────────────────────────────
+const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function toISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function todayISO(){return toISO(new Date());}
+function isoDate(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||""))return null;const d=new Date(iso+"T12:00:00");return isNaN(d)?null:d;}
+function fmtLD(iso){const d=isoDate(iso);return d?MONTHS[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear():"[Date]";}
+function fmtED(iso){const d=isoDate(iso);return d?DAYS[d.getDay()]+", "+fmtLD(iso):"[Date]";}
+// Turn dates as people write them ("May 5, 2026", "5/5/2026", "Monday, 5 May 2026") into YYYY-MM-DD, or "" if unsure.
+function parseDate(t){
+  t=String(t||"").replace(/(\d)(st|nd|rd|th)\b/gi,"$1");let m,y,mo,d;
+  const mi=x=>MONTHS.findIndex(n=>n.slice(0,3).toLowerCase()===x.slice(0,3).toLowerCase());
+  if(m=t.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/)){y=+m[1];mo=+m[2]-1;d=+m[3];}
+  else if(m=t.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})\b/)){mo=+m[1]-1;d=+m[2];y=+m[3];if(y<100)y+=2000;}
+  else if(m=t.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/i)){mo=mi(m[1]);d=+m[2];y=+m[3];}
+  else if(m=t.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?,?\s+(\d{4})\b/i)){d=+m[1];mo=mi(m[2]);y=+m[3];}
+  else return"";
+  const x=new Date(y,mo,d,12);return x.getFullYear()===y&&x.getMonth()===mo&&x.getDate()===d?toISO(x):"";
+}
+function getLastName(n){if(!n)return"[Last Name]";return n.trim().split(/\s+/).pop();}
+
+// 5C has a different sanction for each lateness level, so the right one must be chosen.
+const TIERS={"5C":{field:"tier5C",label:"How late was the Annual Audit Report (5C)?",ch:{
+  deadline:["Not submitted by the required deadline — $200","Fine $200"],
+  "30_90":["30–90 days late — $300","Fine $300"],
+  over90:["Over 90 days late — $500 and suspension","Suspension for 1 year, Fine $500, Required Rehabilitation Plan"]}}};
+function sanctionText(v,sk,form){const t=TIERS[v.c];const pick=t&&t[sk]&&t[sk][form[t.field]];return pick?pick[1]:(v[sk]||"");}
+function skOf(form){return form.subjectType==="chapter"?"ch":form.subjectType==="applicant"?"ap":"m";}
+// Only amounts written as "Fine $X" or "$X Fine" are Sorority fines. IRS penalties in 5B are not.
+function parseFineAmt(txt){
+  const out=[];const re=/fine\s+\$\s*([\d,]+)|\$\s*([\d,]+)\s+fine/gi;let m;
+  while((m=re.exec(txt||"")))out.push(parseInt((m[1]||m[2]).replace(/,/g,""))||0);
+  return out.length?Math.max(...out):0;
+}
+function calcLargestFine(form){
+  const sk=skOf(form);let max=0,maxCode="";
+  VIO.filter(v=>form.selectedViolations.includes(v.c)).forEach(v=>{const a=parseFineAmt(sanctionText(v,sk,form));if(a>max){max=a;maxCode=v.c;}});
+  return{amount:max,code:maxCode,display:max>0?"$"+max.toLocaleString("en-US"):""};
+}
+
+// ─── CC BLOCKS ────────────────────────────────────────────────────────────────
+function buildLetterCC(stateName,advisorName,advisorEmail,settings){
+  const coord=settings.coords[stateName];
+  const lines=[
+    settings.nat.vp+", National First Vice President",
+    settings.rep.name+", Regional Representative",
+    "Internal Policies and Procedures, National Headquarters",
+    settings.nat.ss+", National Scholarship and Standards",
+  ];
+  if(coord&&coord.name)lines.push(coord.name+", "+stateName+" State Coordinator");
+  if(advisorName)lines.push(advisorName+", Primary Advisor"+(advisorEmail?", "+advisorEmail:""));
+  return lines;
+}
+
+function buildDAFCC(settings){
+  return[
+    "National Headquarters",
+    settings.nat.vp+", National First Vice President",
+    settings.rd.name+", Regional Director",
+    settings.rep.name+", Regional Representative",
+    settings.nat.ss+", Regional Member, Scholarship and Standards Committee",
+  ];
+}
+
+// ─── FILE NAMING ──────────────────────────────────────────────────────────────
+function buildFileName(memberName,chapterName,stateName,letterDate,docType="CandD"){
+  const nameSlug=(memberName||"Member").replace(/[^A-Za-z ]/g,"").replace(/ +/g,"-").substring(0,20);
+  const chSlug=(chapterName||"Chapter").replace(/[^A-Za-z ]/g,"").replace(/ +/g,"").substring(0,12);
+  const stAbbr=(stateName||"XX").replace(/\(.*\)/,"").trim().replace(/[^A-Za-z]/g,"").substring(0,6).toUpperCase();
+  const dt=(letterDate||todayISO()).replace(/-/g,"");
+  return"SR_"+stAbbr+"_"+nameSlug+"-Mb_"+chSlug+"-Ch_"+docType+"_"+dt+".doc";
+}
+
+// ─── SIGNATURE HTML ───────────────────────────────────────────────────────────
+function sigHtml(settings){
+  return settings.rd.sigImg
+    ?`<img src="${settings.rd.sigImg}" style="height:48px;display:block;margin:6pt 0 2pt;"/>`
+    :`<span style="font-family:'Brush Script MT','Segoe Script','Dancing Script',cursive;font-size:22pt;line-height:1.1;display:block;margin:6pt 0 2pt;">${settings.rd.name||"[Regional Director]"}</span>`;
+}
+
+// ─── LETTERHEAD BLOCKS ────────────────────────────────────────────────────────
+function letterheadHTML(settings){
+  return`
+    <p style="text-align:center;font-weight:bold;font-size:13pt;margin:0 0 2pt;">Delta Sigma Theta Sorority, Incorporated</p>
+    <p style="text-align:center;margin:0 0 18pt;">A Service Sorority Founded in 1913</p>
+    <p style="font-weight:bold;margin:0;">${settings.rd.name||"[Regional Director Name]"}</p>
+    <p style="margin:0;">${settings.rd.title}</p>
+    ${settings.rd.addr1?`<p style="margin:0;">${settings.rd.addr1}</p>`:""}
+    ${settings.rd.city?`<p style="margin:0;">${settings.rd.city}, ${settings.rd.state} ${settings.rd.zip}</p>`:""}
+    <p style="margin:0 0 12pt;">${settings.rd.email||""}</p>
+    <p style="font-weight:bold;margin:0;">${settings.rep.name||"[Regional Representative Name]"}</p>
+    <p style="margin:0;">${settings.rep.title}</p>
+    ${settings.rep.addr1?`<p style="margin:0;">${settings.rep.addr1}</p>`:""}
+    ${settings.rep.city?`<p style="margin:0;">${settings.rep.city}, ${settings.rep.state} ${settings.rep.zip}</p>`:""}
+    <p style="margin:0 0 14pt;">${settings.rep.email||""}</p>`;
+}
+
+function memberAddressBlock(member){
+  return`
+    <p style="font-weight:bold;margin:0;">${member.name||"[Member Name]"}</p>
+    ${member.addr1?`<p style="margin:0;">${member.addr1}</p>`:""}
+    ${member.city?`<p style="margin:0;">${member.city}, ${member.st} ${member.zip}</p>`:""}
+    <p style="margin:0 0 14pt;">${member.email||""}</p>`;
+}
+
+function closingHTML(settings,ccLines){
+  return`
+    <p style="margin:0 0 2pt;">Respectfully Submitted,</p>
+    ${sigHtml(settings)}
+    <p style="margin:0;">Southern Regional Director</p>
+    <p style="margin:0 0 16pt;">Delta Sigma Theta Sorority, Incorporated</p>
+    <p style="margin:0;">cc:</p>
+    ${ccLines.map(l=>`<p style="margin:0;">${l}</p>`).join("")}
+    <p style="margin:14pt 0 0;font-size:9pt;border-top:1pt solid #ccc;padding-top:4pt;">National Office: 1707 New Hampshire Avenue N.W., Washington, DC 20009 | (202) 986-2400 |</p>`;
+}
+
+function paren(...x){const a=x.filter(Boolean);return a.length?" ("+a.join(", ")+")":"";}
+
+// ─── LETTER TEMPLATES ─────────────────────────────────────────────────────────
+function buildCndLetterHTML(member,form,settings){
+  const sk=form.subjectType==="chapter"?"ch":form.subjectType==="applicant"?"ap":"m";
+  const selVios=VIO.filter(v=>form.selectedViolations.includes(v.c));
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  const vioHtml=selVios.length===0
+    ?'<p style="color:#aaa;font-style:italic;">[No violations selected]</p>'
+    :selVios.map(v=>`<p style="margin:0 0 4pt 0;">- <strong>${v.c}</strong> ${v.d}</p><p style="margin:0 0 10pt 28pt;font-style:italic;">- ${sanctionText(v,sk,form)}</p>`).join("");
+  return letterheadHTML(settings)+memberAddressBlock(member)+
+    `<p style="margin:0 0 14pt;">${fmtLD(form.letterDate)}</p>
+    <p style="margin:0 0 12pt;">Dear Ms. ${member.name||"[Member Name]"}${paren(member.num,member.email)},</p>
+    <p style="margin:0 0 10pt;">As of ${fmtED(form.cdDate)}, you are hereby placed under a Cease and Desist. You may have violated the following items in our member Code of Conduct (${form.cocVersion==="Rev 2021"?"Rev 2021":"August 2025"}):</p>
+    ${vioHtml}
+    <p style="margin:0 0 10pt;">Additional information regarding actions while on Cease and Desist is attached. The Cease and Desist will remain in effect until such time as a full investigation is completed. Failure to adhere to this directive will result in sanctions.</p>
+    <p style="margin:0 0 10pt;">A member of the investigation team will be in contact with you to begin the investigation. Your full cooperation is requested. Please let me know if you have questions.</p>
+    `+closingHTML(settings,ccLines);
+}
+
+function buildLiftLetterHTML(member,form,settings){
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  return letterheadHTML(settings)+memberAddressBlock(member)+
+    `<p style="margin:0 0 14pt;">${fmtLD(form.letterDate)}</p>
+    <p style="margin:0 0 12pt;">Dear Ms. ${getLastName(member.name)},</p>
+    <p style="margin:0 0 10pt;">As of ${fmtLD(form.liftDate||form.letterDate)}, I find inconclusive evidence to support sanctions at this time. The Cease and Desist order is lifted, and as of the date of this letter, you may resume all activities. Thank you for your cooperation during the investigation and for adhering to the guidelines as outlined in the Cease and Desist. Please contact me at ${settings.rd.email||"[Regional Director email]"} if additional clarification is required.</p>
+    `+closingHTML(settings,ccLines);
+}
+
+function buildSanctionLetterHTML(member,form,settings){
+  const sk=form.subjectType==="chapter"?"ch":form.subjectType==="applicant"?"ap":"m";
+  const selVios=VIO.filter(v=>form.selectedViolations.includes(v.c));
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  const isChapter=form.subjectType==="chapter";
+  const salutation=isChapter
+    ?`Dear Ms. ${member.name||"[Chapter President]"} (${form.chapterNum||"[Chapter Number]"}, ${member.email||"[chapter email]"}),`
+    :`Dear Ms. ${member.name||"[Member Name]"}${paren(member.num,member.email)},`;
+  const subjectPhrase=isChapter?"sanctions be levied against the chapter":"sanctions be levied against you";
+  const vioHtml=selVios.map(v=>`<p style="margin:0 0 4pt 0;">- <strong>${v.c}:</strong> ${v.d}</p><p style="margin:0 0 10pt 28pt;font-weight:bold;">- ${sanctionText(v,sk,form)}</p>`).join("");
+  return letterheadHTML(settings)+memberAddressBlock(member)+
+    `<p style="margin:0 0 14pt;">${fmtLD(form.letterDate)}</p>
+    <p style="margin:0 0 12pt;">${salutation}</p>
+    <p style="margin:0 0 10pt;">As of ${fmtED(form.letterDate)}, sufficient evidence has been found and evaluated, therefore, I am recommending ${subjectPhrase}. This correspondence serves as notification that the following recommendations have been submitted to the National President for action.</p>
+    ${vioHtml}
+    <p style="margin:0 0 10pt;">Pending final approval from the National President of the above referenced sanctions, you shall remain on cease and desist. Please contact me at ${settings.rd.email||"[Regional Director email]"} if additional clarification is required.</p>
+    `+closingHTML(settings,ccLines);
+}
+
+function buildProbationLetterHTML(member,form,settings){
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  const isChapter=form.subjectType==="chapter";
+  const salutation=isChapter
+    ?`Dear Ms. ${member.name||"[Chapter President]"}${paren(member.email)},`
+    :`Dear Ms. ${member.name||"[Member Name]"}${paren(member.num,member.email)},`;
+  const subjectPhrase=isChapter
+    ?`I am recommending a probationary period for ${form.chapterName||"[Chapter Name]"} Chapter`
+    :"I am recommending a probationary period for you";
+  return letterheadHTML(settings)+memberAddressBlock(member)+
+    `<p style="margin:0 0 14pt;">${fmtLD(form.letterDate)}</p>
+    <p style="margin:0 0 12pt;">${salutation}</p>
+    <p style="margin:0 0 10pt;">As of ${fmtLD(form.letterDate)}, sufficient evidence has been found and evaluated, therefore, ${subjectPhrase}. This correspondence serves as notification that the following recommendations have been submitted to the National President for action. The probationary period will extend through ${form.probationEndDate?fmtLD(form.probationEndDate):"[Probation End Date]"}. You will be contacted regarding the details of the probation, to include participation in rehabilitation DIDs. Pending final approval from the National President of the above-referenced probation, you shall remain on cease and desist. Please contact me at ${settings.rd.email||"[Regional Director email]"} if additional clarification is required.</p>
+    `+closingHTML(settings,ccLines);
+}
+
+function buildDAFHTML(member,form,settings,rationale){
+  const sk=form.subjectType==="chapter"?"ch":form.subjectType==="applicant"?"ap":"m";
+  const selVios=VIO.filter(v=>form.selectedViolations.includes(v.c));
+  const ccLines=buildDAFCC(settings);
+  const fine=form.fineOverride||calcLargestFine(form).display||"$0";
+  const schoolAddr=form.sameAddress
+    ?(member.addr1?`${member.addr1}, ${member.city}, ${member.st} ${member.zip}`:"[Address]")
+    :(form.memberSchoolAddr1?`${form.memberSchoolAddr1}, ${form.memberSchoolCity}, ${form.memberSchoolSt} ${form.memberSchoolZip}`:"[School Address]");
+  const homeAddr=member.addr1?`${member.addr1}, ${member.city}, ${member.st} ${member.zip}`:"[Home Address]";
+
+  const vioHTML=selVios.map(v=>{
+    const r=rationale[v.c]||"[Rationale not entered]";
+    return`<p style="margin:0 0 4pt;"><strong>- ${v.c}:</strong> ${v.d}</p>
+    <p style="margin:0 0 4pt 20pt;font-weight:bold;">- ${sanctionText(v,sk,form)}</p>
+    <p style="margin:0 0 4pt 20pt;font-weight:bold;">- Rationale:</p>
+    <p style="margin:0 0 14pt 28pt;">${r}</p>`;
+  }).join("");
+
+  return`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><style>@page{size:letter;margin:1in}body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#111}
+h2{font-size:13pt;text-align:center;margin:0 0 4pt}h3{font-size:11pt;margin:14pt 0 4pt;background:#ddd;padding:3pt 6pt}</style></head><body>
+<h2>DELTA SIGMA THETA SORORITY, INC.</h2>
+<p style="text-align:center;margin:0 0 2pt;">A Service Sorority &Delta; Grand Chapter</p>
+<h2 style="margin-top:8pt;">DISCIPLINARY ACTION FORM</h2>
+<p style="margin:6pt 0;"><strong>Type:</strong> &nbsp;&nbsp; ${form.subjectType==="chapter"?"[X] Chapter &nbsp;&nbsp; [ ] Individual":"[ ] Chapter &nbsp;&nbsp; [X] Individual"}</p>
+<h3>CHAPTER INFORMATION</h3>
+<p style="margin:4pt 0;"><strong>Chapter Name:</strong> ${form.chapterName||"[Chapter Name]"} &nbsp;&nbsp; <strong>Chapter Number:</strong> ${form.chapterNum||"[Chapter Number]"}</p>
+<p style="margin:0;">${form.chapterAddr||"[Chapter Address]"}</p>
+<h3>INDIVIDUAL BEING SANCTIONED</h3>
+<p style="margin:4pt 0;"><strong>Name:</strong> ${member.name||"[Member Name]"} &nbsp;&nbsp; <strong>Member Number:</strong> ${member.num||"Not provided"} &nbsp;&nbsp; <strong>Email:</strong> ${member.email||""}</p>
+<p style="margin:8pt 0 2pt;"><strong>College/University (Current/School) Address:</strong></p>
+<p style="margin:0;">${schoolAddr}</p>
+<p style="margin:8pt 0 2pt;"><strong>Home Address:</strong></p>
+<p style="margin:0;">${homeAddr}</p>
+<h3>INVESTIGATION INFORMATION</h3>
+<p style="margin:4pt 0;"><strong>Investigation Began:</strong> ${form.investigationBegan?fmtLD(form.investigationBegan):"[Date]"} &nbsp;&nbsp; <strong>Investigation Ended:</strong> ${form.investigationEnded?fmtLD(form.investigationEnded):"[Date]"}</p>
+<p style="margin:6pt 0;"><strong>Has the individual's actions been explained to the individual by the Regional Director or designee?</strong> &nbsp; ${form.actionsExplained==="yes"?"[X] Yes &nbsp; [ ] No":"[ ] Yes &nbsp; [X] No"}</p>
+<p style="margin:4pt 0;"><strong>Date individual's actions were explained:</strong> ${form.cdLetterDate?fmtLD(form.cdLetterDate):"[Date — C&D Letter Date]"}</p>
+<p style="margin:12pt 0 4pt;"><strong>General Summary:</strong></p>
+<p style="margin:0 0 12pt;">${(form.generalSummary||"[General Summary of incident and investigation findings — required]").replace(/\n/g,"<br/>")}</p>
+<p style="margin:0 0 4pt;"><strong>University Action:</strong></p>
+<p style="margin:0 0 12pt;">${(form.universityAction||"There was no University Action to report.").replace(/\n/g,"<br/>")}</p>
+<h3>CODE OF CONDUCT VIOLATIONS</h3>
+${selVios.map(v=>`<p style="margin:0 0 3pt;"><strong>- ${v.c}:</strong> ${v.d}</p><p style="margin:0 0 10pt 20pt;">- ${sanctionText(v,sk,form)}</p>`).join("")}
+<h3>DESCRIPTION OF CHARGES (with Rationale)</h3>
+${vioHTML}
+<h3>RECOMMENDATION FROM REGIONAL DIRECTOR</h3>
+<p style="margin:6pt 0;"><strong>Please indicate all that apply:</strong></p>
+<p style="margin:2pt 0;">${form.sanctionType==="probation"?"[X]":"[ ]"} Probation/Rehabilitation</p>
+<p style="margin:2pt 0;">${form.sanctionType==="suspension"?"[X]":"[ ]"} Suspension/Rehabilitation</p>
+<p style="margin:2pt 0;">${form.sanctionType==="expulsion"?"[X]":"[ ]"} Expulsion</p>
+<p style="margin:2pt 0;">${form.sanctionType==="other"?"[X]":"[ ]"} Other${form.sanctionType==="other"&&form.sanctionOther?": "+form.sanctionOther:""}</p>
+<p style="margin:10pt 0;"><strong>Amount of Fine: ${fine}</strong></p>
+<p style="margin:6pt 0;"><strong>Is the Rehabilitation Plan Included?</strong> &nbsp; ${form.rehabPlan==="yes"?"[X] Yes &nbsp; [ ] No":"[ ] Yes &nbsp; [X] No"}</p>
+<p style="margin:6pt 0;"><strong>Delta paraphernalia during Rehabilitation period:</strong> &nbsp; ${form.paraphernalia==="may"?"[X] May be worn &nbsp; [ ] Shall not be worn":"[ ] May be worn &nbsp; [X] Shall not be worn"}</p>
+<p style="margin:20pt 0 4pt;"><strong>Officer's Name:</strong> ${settings.rd.name||"[Regional Director Name]"} &nbsp;&nbsp; <strong>Title:</strong> Southern Regional Director &nbsp;&nbsp; <strong>Region:</strong> Southern</p>
+<p style="margin:0 0 4pt;"><strong>Signature:</strong></p>
+${sigHtml(settings)}
+<p style="margin:24pt 0 6pt;background:#ddd;padding:4pt 6pt;font-weight:bold;">ACTION OF NATIONAL PRESIDENT (Suspension/Expulsions ONLY)</p>
+<p style="margin:4pt 0;">TBD</p>
+<p style="margin:4pt 0;"><strong>Name:</strong> _____________________________ &nbsp;&nbsp; <strong>Signature:</strong> _____________________________ &nbsp;&nbsp; <strong>Date:</strong> _____________</p>
+<p style="margin:14pt 0 2pt;font-weight:bold;">cc:</p>
+${ccLines.map(l=>`<p style="margin:0;">${l}</p>`).join("")}
+</body></html>`;
+}
+
+function buildISRHTML(primaryMember,allBatchMembers,otherInvestigated,form,settings,rationale){
+  const sk=form.subjectType==="chapter"?"ch":form.subjectType==="applicant"?"ap":"m";
+  const selVios=VIO.filter(v=>form.selectedViolations.includes(v.c));
+  const others=allBatchMembers.filter(m=>m.uid!==primaryMember.uid);
+  const allOthers=[...others,...(otherInvestigated||[])];
+
+  // Pre-compute to avoid nested template literals (Babel parsing limitation)
+  const primaryLine='<p style="margin:0;">'+[primaryMember.name||"[Member Name]",primaryMember.num,primaryMember.email].filter(Boolean).join(", ")+"</p>";
+  const othersHeader=allOthers.length>0?'<p style="margin:8pt 0 2pt;font-weight:bold;">Other individuals investigated and recommended for sanction:</p>':"";
+  const othersLines=allOthers.map(m=>'<p style="margin:0;">&bull; '+[m.name,m.num,m.email].filter(Boolean).join(", ")+"</p>").join("");
+
+  const incidentBlocks=form.incidents&&form.incidents.length>0
+    ?form.incidents.map(inc=>{
+        const incName='<p style="font-weight:bold;margin:10pt 0 4pt;">'+(inc.name||"[Incident Name]")+":</p>";
+        return incName+primaryLine+othersHeader+othersLines;
+      }).join("")
+    :primaryLine+othersHeader+othersLines;
+
+  const vioHTML=selVios.map(v=>{
+    const r=rationale[v.c]||"[Rationale not entered]";
+    return`<p style="margin:0 0 3pt;"><strong>- ${v.c}:</strong> ${v.d}</p>
+    <p style="margin:0 0 3pt 20pt;">- ${sanctionText(v,sk,form)}</p>
+    <p style="margin:0 0 2pt 20pt;font-weight:bold;">- Rationale:</p>
+    <p style="margin:0 0 12pt 28pt;">${r}</p>`;
+  }).join("");
+
+  // Pre-compute chapter block to avoid nested template literals in return template
+  const chapterBlock=form.chapterName&&!form.noChapter
+    ?'<p style="margin:10pt 0 2pt;font-weight:bold;">Chapter considered being in violation:</p>'+
+     '<p style="margin:0;">'+form.chapterName+', '+(form.chapterNum||"")+"</p>"+
+     '<p style="margin:0;">'+(form.chapterAddr||"")+"</p>"+
+     '<p style="margin:0;">'+(form.chapterEmail||"")+"</p>"
+    :"";
+
+  return`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><style>@page{size:letter;margin:1in}body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#111}
+h2{font-size:13pt;text-align:center;margin:0 0 4pt}h3{font-size:11pt;margin:14pt 0 4pt;font-weight:bold}</style></head><body>
+<h2>DELTA SIGMA THETA SORORITY, INC.</h2>
+<p style="text-align:center;margin:0 0 2pt;">A Service Sorority &Delta; Grand Chapter</p>
+<h2 style="margin-top:8pt;">INVESTIGATIVE SUMMARY REPORT FORM</h2>
+<p style="margin:10pt 0 2pt;"><strong>Individual Being Investigated:</strong></p>
+<p style="margin:0;">${[primaryMember.name||"[Member Name]",primaryMember.num,primaryMember.email].filter(Boolean).join(", ")}</p>
+<p style="margin:10pt 0 2pt;"><strong>Chapter Information:</strong></p>
+<p style="margin:0;">${form.chapterName||"[Chapter Name]"}, ${form.chapterNum||"[Chapter Number]"}</p>
+<p style="margin:0;">${form.chapterAddr||"[Chapter Address]"}</p>
+<p style="margin:0;">${form.chapterEmail||""}</p>
+<p style="margin:4pt 0;"><strong>Region:</strong> Southern</p>
+<p style="margin:10pt 0 2pt;"><strong>Investigation Began:</strong> ${form.investigationBegan?fmtLD(form.investigationBegan):"[Date]"}</p>
+<p style="margin:0 0 10pt;"><strong>Investigation Concluded:</strong> ${form.investigationEnded?fmtLD(form.investigationEnded):"[Date]"}</p>
+<h3>Individual(s) Considered Being in Violation:</h3>
+${incidentBlocks}
+${chapterBlock}
+<h3>Results of Investigation:</h3>
+<p style="margin:0 0 4pt;font-weight:bold;">General Summary:</p>
+<p style="margin:0 0 12pt;">${(form.generalSummary||"[General Summary — required]").replace(/\n/g,"<br/>")}</p>
+<p style="margin:0 0 4pt;font-weight:bold;">University Action:</p>
+<p style="margin:0 0 12pt;">${(form.universityAction||"There was no University Action to report.").replace(/\n/g,"<br/>")}</p>
+<h3>List of Code of Conduct Violations:</h3>
+${vioHTML}
+<p style="margin:16pt 0 4pt;"><strong>Date Transmitted to Individual and/or Chapter:</strong> ${fmtLD(form.letterDate)}</p>
+<p style="margin:12pt 0 4pt;font-size:9pt;font-style:italic;">This form accompanies the Disciplinary Action Form and is transmitted from National Headquarters to the chapter/individual(s) considered to be in violation as a written summary of charges. Information regarding the next steps will also be provided.</p>
+</body></html>`;
+}
+
+// ─── DOCUMENT REGISTRY ────────────────────────────────────────────────────────
+const DOCS={
+  AllegationsReport:{label:"Allegations Report",build:(m,f,s)=>buildAllegationsHTML(f,s)},
+  CandD:{label:"C&D Letter",file:"CandD",build:buildCndLetterHTML},
+  CandDLift:{label:"C&D Lift Letter",file:"CandDLift",build:buildLiftLetterHTML},
+  ProbationLetter:{label:"Probation Letter",file:"Probation",build:buildProbationLetterHTML},
+  SanctionLetter:{label:"Sanction Letter",file:"Sanction",build:buildSanctionLetterHTML},
+  DAF:{label:"DAF",file:"DAF",build:buildDAFHTML},
+  ISR:{label:"ISR",file:"ISR",build:(m,f,s,r,all)=>buildISRHTML(m,all,f.otherInvestigated,f,s,r)},
+};
+const KINDS={allegations:["AllegationsReport"],member_cnd:["CandD"],cnd_lift:["CandDLift"],probation:["ProbationLetter"],sanction:["SanctionLetter","DAF","ISR"]};
+// Typed text is escaped so a "<" or "&" in a summary cannot break the document.
+function esc(x){
+  if(typeof x==="string")return x.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  if(Array.isArray(x))return x.map(esc);
+  if(x&&typeof x==="object"){const o={};Object.keys(x).forEach(k=>{o[k]=k==="sigImg"?x[k]:esc(x[k]);});return o;}
+  return x;
+}
+// Each person carries her own chapter and school address; blanks fall back to the form.
+function formFor(m,form){
+  const f={...form};
+  if(m.chapterName){f.chapterName=m.chapterName;f.chapterNum=m.chapterNum||"";f.chapterAddr=m.chapterAddr||"";f.chapterEmail=m.chapterEmail||"";f.noChapter=false;}
+  if(m.uid!=="main"){f.sameAddress=!m.sAddr1;f.memberSchoolAddr1=m.sAddr1;f.memberSchoolCity=m.sCity;f.memberSchoolSt=m.sSt;f.memberSchoolZip=m.sZip;}
+  if(f.noChapter){f.chapterName="No current chapter affiliation";f.chapterNum="N/A";f.chapterAddr="N/A";f.chapterEmail="";}
+  return f;
+}
+function renderDoc(kind,m,form,settings,rationale,all){
+  const r=esc(rationale[m.uid]||{});Object.keys(r).forEach(k=>{r[k]=r[k].trim().replace(/\n/g,"<br/>");if(!r[k])delete r[k];});
+  const html=DOCS[kind].build(esc(m),esc(formFor(m,form)),esc(settings),r,esc(all));
+  const a=html.indexOf("<body>"),b=html.lastIndexOf("</body>");
+  return a<0?{pre:null,body:html,post:""}:{pre:html.slice(0,a+6),body:html.slice(a+6,b),post:html.slice(b)};
+}
+// Leftover [placeholders] in the finished text become warnings.
+function placeholders(body){
+  const t=body.replace(/<[^>]+>/g," ").replace(/&amp;/g,"&");
+  const hits=(t.match(/\[[^\[\]]{3,90}\]/g)||[]).map(x=>x.slice(1,-1).trim()).filter(x=>x!=="Lead Investigator");
+  return[...new Set(hits)];
+}
+
+function wrapForWord(html,title){
+  if(html.toLowerCase().includes("<html"))return html;
+  return`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${title}</title><style>@page{size:letter;margin:1in}body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;color:#111}</style></head>
+<body>${html}</body></html>`;
+}
+
+function downloadWord(html,filename){
+  const b=new Blob(["\ufeff",html],{type:"application/msword"});
+  const u=URL.createObjectURL(b);
+  const a=document.createElement("a");
+  a.href=u;a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+
+// ─── WORD / EXCEL READING ─────────────────────────────────────────────────────
+function htmlTables(html){
+  const d=new DOMParser().parseFromString(html,"text/html");
+  return[...d.querySelectorAll("table")].map(t=>[...t.rows].map(r=>[...r.cells].map(c=>c.textContent.replace(/\s+/g," ").trim())));
+}
+async function parseReport(file){
+  const result={generalSummary:"",universityAction:"",cdDate:"",investigationBegan:"",investigationEnded:"",rawText:"",tables:[],unread:[]};
+  try{
+    if(window.mammoth&&/\.docx$/i.test(file.name)){
+      const ab=await file.arrayBuffer();
+      const txt=(await window.mammoth.extractRawText({arrayBuffer:ab})).value;
+      result.rawText=txt;
+      result.tables=htmlTables((await window.mammoth.convertToHtml({arrayBuffer:ab})).value);
+      const gsm=txt.match(/General Summary:?\s*([\s\S]*?)(?:University Action|$)/i);
+      if(gsm)result.generalSummary=gsm[1].trim().replace(/\n{2,}/g,"\n\n");
+      const uam=txt.match(/University Action:?\s*([\s\S]*?)(?:Code of Conduct|List of Code|Recommendation|$)/i);
+      if(uam)result.universityAction=uam[1].trim().replace(/\n{2,}/g,"\n\n");
+      const date=(re,key,label)=>{const m=txt.match(re);if(!m)return;const iso=parseDate(m[1]);if(iso)result[key]=iso;else result.unread.push(label);};
+      date(/C&D Date[^:\n]*:?\s*([^\n\r]+)/i,"cdDate","C&D date");
+      date(/Investigation (?:Start|Began|Opened)[^:\n]*:?\s*([^\n\r]+)/i,"investigationBegan","investigation start date");
+      date(/Investigation (?:End|Ended|Concluded|Closed)[^:\n]*:?\s*([^\n\r]+)/i,"investigationEnded","investigation end date");
+      if(!result.generalSummary)result.unread.push("General Summary");
+    }else{result.error="Only Word .docx reports can be read. Save the report as .docx and upload it again.";}
+  }catch(e){result.error="This file could not be read ("+e.message+").";}
+  return result;
+}
+// Find this person's rationale for this violation in the report's recommendation table.
+function findRationale(tables,name,code){
+  const parts=(name||"").toLowerCase().split(/\s+/).filter(Boolean);if(parts.length<2)return"";
+  const isHer=t=>{t=t.toLowerCase();return t.includes(parts[0])&&t.includes(parts[parts.length-1]);};
+  const codeRe=new RegExp("(^|[^0-9A-Za-z])"+code.replace(/([A-Z])$/,"\\.?\\s?$1")+"([^0-9A-Za-z]|$)");
+  for(const t of tables){
+    let col=-1,mine=false;
+    for(const row of t){
+      const h=row.findIndex(c=>/rationale/i.test(c)&&c.length<60);
+      if(col<0&&h>=0){col=h;continue;}
+      if(col<0)continue;
+      if(isHer(row.join(" ")))mine=true;
+      else if(row[0]&&/^[A-Z][a-z'’-]+(\s+[A-Z][\w.'’-]*){1,3}([,(#].*)?$/.test(row[0]))mine=false;
+      const at=row.length>col?col:row.length-1; // merged cells shorten the row
+      if(mine&&row.some((c,i)=>i!==at&&codeRe.test(c))&&row[at])return row[at];
+    }
+  }
+  return"";
+}
+// Roster columns are matched by heading, so column order does not matter.
+const CH_COLS=[["presEmail",/president.*email/],["pres",/president(?!.*(number|email))/],["x",/president/],["advEmail",/advisor.*email/],["adv",/advisor(?!.*(number|email))/],["x",/advisor/],["name",/^chapter(name)?$/],["num",/^chapter(number|num|no|id)$/],["addr2",/address(line)?2|citystatezip/],["addr1",/address/],["school",/school|universit|college|campus/],["city",/city$/],["zip",/zip|postal/],["email",/email/],["state",/^(chapter)?state$/]];
+const MB_COLS=[["first",/^firstname$/],["last",/^lastname$/],["name",/^(full|member|soror)?name$/],["num",/^(member|soror|membership)(number|num|no|id)$/],["chName",/^chapter(name)?$/],["chNum",/^chapter(number|num|no)$/],["sAddr1",/^school(street)?address/],["sCity",/^schoolcity/],["sSt",/^schoolstate/],["sZip",/^schoolzip/],["email",/email/],["addr1",/address/],["city",/^(home)?city$/],["st",/^homestate$/],["zip",/^(home)?(zip|postal)/],["state",/^state$/]];
+const STATE_ABBR={ms:"Mississippi",al:"Alabama",tn:"Tennessee",bs:"Bahamas",bahamas:"Bahamas",thebahamas:"Bahamas",fl:"Florida",florida:"Florida",ga:"Georgia",georgia:"Georgia"};
+function normState(x){
+  const t=String(x||"").trim(),k=t.toLowerCase().replace(/[^a-z]/g,"");if(!k)return"";
+  const exact=STATES.find(s=>s.toLowerCase().replace(/[^a-z]/g,"")===k);if(exact)return exact;
+  const ns=/north/.test(k)?"North":/south/.test(k)?"South":"";const base=k.replace(/north(ern)?|south(ern)?/g,"");
+  const full=STATE_ABBR[base]||"";return full&&ns&&/Florida|Georgia/.test(full)?full+" ("+ns+")":full||t;
+}
+// "Florida" with no North/South shows under both until the roster says which.
+function inState(c,state){return!c.state||c.state===state||((c.state==="Florida"||c.state==="Georgia")&&state.startsWith(c.state));}
+function mapCols(head,defs){const o={};head.forEach((h,i)=>{const k=String(h||"").toLowerCase().replace(/#/g,"number").replace(/[^a-z0-9]/g,"");const d=k&&defs.find(([f,re])=>re.test(k));if(d&&d[0]!=="x"&&o[d[0]]===undefined)o[d[0]]=i;});return o;}
+function buildRoster(tables){
+  const chs=[],mbs=[];const pick=(row,map)=>{const o={};Object.keys(map).forEach(k=>{o[k]=String(row[map[k]]??"").trim();});return o;};
+  tables.forEach(t=>{
+    for(let i=0;i<Math.min(t.length,10);i++){
+      const m=mapCols(t[i],MB_COLS),c=mapCols(t[i],CH_COLS);
+      if((m.name!==undefined||m.last!==undefined)&&(m.num!==undefined||m.chName!==undefined||m.addr1!==undefined||m.email!==undefined)){
+        t.slice(i+1).forEach(r=>{const o=pick(r,m);o.name=o.name||[o.first,o.last].filter(Boolean).join(" ");if(o.name)mbs.push(o);});return;}
+      if(c.name!==undefined&&(c.num!==undefined||c.state!==undefined||c.school!==undefined)){
+        t.slice(i+1).forEach(r=>{const o=pick(r,c);if(o.name)chs.push(o);});return;}
+    }
+    if(t.every(r=>r.length===2)){const c=mapCols(t.map(r=>r[0].replace(/:$/,"")),CH_COLS);if(c.name!==undefined&&Object.keys(c).length>=3)chs.push(pick(t.map(r=>r[1]),c));}
+  });
+  const key=x=>String(x||"").toLowerCase().replace(/\bchapter\b/g,"").replace(/[^a-z0-9]/g,"");
+  const out=[];const find=(name,num)=>out.find(c=>(num&&c.num===num)||(name&&key(c.name)===key(name)));
+  chs.forEach(c=>{if(find(c.name,c.num))return;
+    const z=(c.addr2||"").match(/^(.*?),?\s+([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/);
+    out.push({name:c.name.replace(/\s+chapter$/i,""),num:c.num||"",state:normState(c.state),school:c.school||"",addr1:c.addr1||"",city:c.city||(z?z[1]:c.addr2||""),st:z?z[2]:(c.city||c.addr2?Object.keys(STATE_ABBR).find(k=>k.length===2&&STATE_ABBR[k]===normState(c.state).replace(/ \(.*/,""))?.toUpperCase()||"":""),zip:c.zip||(z?z[3]:""),email:c.email||"",pres:c.pres||"",presEmail:c.presEmail||"",adv:c.adv||"",advEmail:c.advEmail||"",members:[]});});
+  const seen=[];
+  mbs.forEach(m=>{
+    const old=seen.find(x=>(m.num&&x.num===m.num)||((!m.num||!x.num)&&key(x.name)===key(m.name)));
+    if(old){Object.keys(m).forEach(k=>{if(!old[k]&&m[k])old[k]=m[k];});return;}
+    let c=find(m.chName,m.chNum);
+    if(!c){c={name:(m.chName||"").replace(/\s+chapter$/i,"")||"(No chapter listed)",noName:!m.chName,num:m.chNum||"",state:normState(m.state),addr1:"",city:"",st:"",zip:"",email:"",members:[]};out.push(c);}
+    const x={...m,num:m.num||""};seen.push(x);c.members.push(x);
+  });
+  return{chapters:out,members:seen.length};
+}
+function loadScript(u){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>no(new Error("The Excel reader could not load. Check your connection."));document.head.appendChild(s);});}
+async function parseRoster(file){
+  const ab=await file.arrayBuffer();let tables=[];
+  if(/\.docx$/i.test(file.name))tables=htmlTables((await window.mammoth.convertToHtml({arrayBuffer:ab})).value);
+  else if(/\.(xlsx|xls|csv)$/i.test(file.name)){
+    if(!window.XLSX)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    const wb=window.XLSX.read(ab);tables=wb.SheetNames.map(n=>window.XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""}));
+  }else throw new Error("Use an Excel (.xlsx) or Word (.docx) roster.");
+  const r=buildRoster(tables);
+  if(!r.chapters.length)throw new Error("No chapters or members found. The roster needs a heading row such as Chapter Name, Chapter Number, State or Full Name, Member Number, Chapter Name.");
+  return{...r,file:file.name,loaded:todayISO()};
+}
+// The roster stays in this browser only. It is not sent to the Sheet.
+function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open("dst_roster",1);o.onupgradeneeded=()=>o.result.createObjectStore("r");o.onerror=()=>no(o.error);o.onsuccess=()=>{const t=o.result.transaction("r",mode),q=fn(t.objectStore("r"));t.oncomplete=()=>{ok(q.result);o.result.close();};t.onerror=()=>no(t.error);};});}
+const getRoster=()=>idb("readonly",s=>s.get("v"));
+const setRoster=v=>idb("readwrite",s=>v?s.put(v,"v"):s.delete("v"));
+
+// ─── ALLEGATIONS REPORT BUILDER ───────────────────────────────────────────────
+function buildAllegationsHTML(form, settings) {
+  // Pre-compute all variable content to avoid depth-3 template literal issues
+
+  // Chapter / affiliation block
+  const isNoChapter = ["member_at_large","inactive_member","applicant"].includes(form.allegSubjectStatus);
+
+  const chapterNameLine = form.allegChapterName
+    ? '<p style="margin:0 0 2pt;"><strong>Name of Chapter:</strong> ' + form.allegChapterName + (form.allegChapterNum ? ', Chapter #' + form.allegChapterNum : '') + '</p>'
+    : '<p style="margin:0 0 2pt;"><strong>Chapter Affiliation:</strong> ' + (form.allegSubjectStatus === 'member_at_large' ? 'Member-at-Large / No Current Chapter Affiliation' : form.allegSubjectStatus === 'inactive_member' ? 'Inactive Member / No Current Chapter Affiliation' : 'Applicant/Candidate/Pyramid — No Chapter Affiliation') + '</p>';
+
+  const schoolLine = (!isNoChapter && form.allegSchool)
+    ? '<p style="margin:0 0 2pt;">' + form.allegSchool + '</p>'
+    : '';
+  const addr1Line = (!isNoChapter && form.allegAddr1)
+    ? '<p style="margin:0 0 2pt;">' + form.allegAddr1 + '</p>'
+    : '';
+  const addr2Line = (!isNoChapter && (form.allegCity || form.allegState || form.allegZip))
+    ? '<p style="margin:0 0 2pt;">' + [form.allegCity, form.allegState, form.allegZip].filter(Boolean).join(', ') + '</p>'
+    : '';
+
+  // Individuals involved block
+  const individualsBlock = form.allegIndividuals && form.allegIndividuals.some(p => p.name)
+    ? form.allegIndividuals.filter(p => p.name).map(function(p) {
+        const parts = [p.name];
+        if (p.email) parts.push(p.email);
+        if (p.phone) parts.push(p.phone);
+        return '<p style="margin:0 0 3pt;">&bull; ' + parts.join(' &nbsp;|&nbsp; ') + '</p>';
+      }).join('')
+    : '<p style="margin:0;font-style:italic;color:#888;">[To be determined]</p>';
+
+  // C&D block
+  const cdIssuedLine = form.allegCdIssued === 'yes' ? 'Yes' : 'No';
+  const cdDateLine = form.allegCdDate ? fmtED(form.allegCdDate) : form.allegCdIssued === 'yes' ? '[Date]' : 'N/A';
+  const allegsPresentedLine = form.allegAllegsPresented === 'yes' ? 'Yes' : 'No';
+  const allegsPresentedDateLine = form.allegAllegsPresentedDate ? fmtED(form.allegAllegsPresentedDate) : form.allegAllegsPresented === 'yes' ? '[Date]' : 'N/A';
+
+  // Investigation team block
+  const teamBlock = form.allegTeam && form.allegTeam.some(t => t.name)
+    ? form.allegTeam.filter(t => t.name).map(function(t) {
+        const leadTag = t.isLead ? ' <strong>[Lead Investigator]</strong>' : '';
+        const emailPart = t.email ? ' &mdash; ' + t.email : '';
+        return '<p style="margin:0 0 3pt;">&bull; ' + t.name + emailPart + leadTag + '</p>';
+      }).join('')
+    : '<p style="margin:0;">TBD</p>';
+
+  const teamDateLine = form.allegTeamDate ? fmtED(form.allegTeamDate) : (form.allegTeam || []).some(t => t.name) ? '[Date]' : 'TBD';
+
+  // Signature date
+  const sigDateLine = form.allegSignDate ? fmtED(form.allegSignDate) : fmtED(form.letterDate);
+
+  // CC block — standard org-level matching other letters
+  const coord = settings.coords[form.stateName];
+  const ccLines = [
+    'National Headquarters',
+    settings.nat.vp + ', National First Vice President',
+    settings.rd.name + ', Regional Director',
+    settings.rep.name + ', Regional Representative',
+    settings.nat.ss + ', National Scholarship and Standards',
+  ];
+  if (coord && coord.name) ccLines.push(coord.name + ', ' + form.stateName + ' State Coordinator');
+  if (form.advisorName) ccLines.push(form.advisorName + ', Primary Advisor' + (form.advisorEmail ? ', ' + form.advisorEmail : ''));
+  const ccBlock = ccLines.map(function(l) { return '<p style="margin:0;">' + l + '</p>'; }).join('');
+
+  const subjectStatusLabel = {
+    'active_member': 'Active Member',
+    'inactive_member': 'Inactive Member',
+    'applicant': 'Applicant / Candidate / Pyramid',
+    'member_at_large': 'Member-at-Large',
+  }[form.allegSubjectStatus] || '[Status]';
+
+  return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">\n' +
+'<head><meta charset="utf-8"><style>@page{size:letter;margin:1in}body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#111}' +
+'h2{font-size:13pt;text-align:center;margin:0 0 4pt}h3{font-size:11pt;margin:14pt 0 6pt;font-weight:bold;text-transform:uppercase;border-bottom:1pt solid #ccc;padding-bottom:3pt}</style></head><body>' +
+'<h2>DELTA SIGMA THETA SORORITY, INC.</h2>' +
+'<p style="text-align:center;margin:0 0 2pt;">A Service Sorority &Delta; Grand Chapter</p>' +
+'<h2 style="margin-top:8pt;">REGIONAL DIRECTOR\'S ALLEGATION REPORT FORM</h2>' +
+'<p style="margin:10pt 0 4pt;"><strong>Date Allegation Received by Regional Director:</strong> ' + fmtED(form.letterDate) + '</p>' +
+'<h3>Chapter Affiliation Information</h3>' +
+'<p style="margin:0 0 2pt;"><strong>Subject Status:</strong> ' + subjectStatusLabel + '</p>' +
+chapterNameLine +
+schoolLine +
+addr1Line +
+addr2Line +
+'<p style="margin:0 0 2pt;"><strong>Region:</strong> Southern</p>' +
+'<h3>Alleged Violation</h3>' +
+'<p style="margin:0 0 6pt;font-style:italic;font-size:10pt;">Summary of reported allegation:</p>' +
+'<p style="margin:0 0 12pt;">' + (form.allegViolationSummary || '[Summary of allegation]').replace(/\n/g, '<br/>') + '</p>' +
+'<p style="margin:0 0 8pt;"><strong>Code of Conduct in Effect at Time of Allegation:</strong> ' + (form.allegCocDate ? fmtED(form.allegCocDate) : '[CoC effective date]') + '</p>' +
+'<h3>Individuals Potentially Involved</h3>' +
+individualsBlock +
+'<h3>Actions Taken</h3>' +
+'<table style="border-collapse:collapse;width:100%;margin-bottom:4pt;">' +
+'<tr><td style="padding:4pt 8pt 4pt 0;width:60%;"><strong>Cease and Desist Issued:</strong></td><td style="padding:4pt 0;">' + cdIssuedLine + '</td></tr>' +
+'<tr><td style="padding:4pt 8pt 4pt 0;"><strong>Date Cease and Desist Issued:</strong></td><td style="padding:4pt 0;">' + cdDateLine + '</td></tr>' +
+'<tr><td style="padding:4pt 8pt 4pt 0;"><strong>Allegations Presented to Chapter and/or Individual(s):</strong></td><td style="padding:4pt 0;">' + allegsPresentedLine + '</td></tr>' +
+'<tr><td style="padding:4pt 8pt 4pt 0;"><strong>Date Allegations Presented:</strong></td><td style="padding:4pt 0;">' + allegsPresentedDateLine + '</td></tr>' +
+'</table>' +
+'<h3>Investigation Team</h3>' +
+teamBlock +
+'<p style="margin:6pt 0 2pt;"><strong>Date Notified and/or Formed:</strong> ' + teamDateLine + '</p>' +
+'<p style="margin:16pt 0 4pt;"><strong>Region:</strong> Southern &nbsp;&nbsp;&nbsp; <strong>Date:</strong> ' + sigDateLine + '</p>' +
+'<p style="margin:12pt 0 2pt;font-weight:bold;">SIGNATURE OF REGIONAL DIRECTOR</p>' +
+sigHtml(settings) +
+'<p style="margin:0;">' + (settings.rd.name || '[Regional Director Name]') + '</p>' +
+'<p style="margin:0 0 14pt;">Southern Regional Director, Delta Sigma Theta Sorority, Incorporated</p>' +
+'<p style="margin:0 0 10pt;font-size:10pt;">This form is being utilized to expedite information regarding allegations. Based on the findings from the official investigation, you may be recommended for probation, suspension or expulsion. Findings may also dictate that your actions do not warrant any additional actions. If you are found to be in violation of the Sorority\'s Code of Conduct, you will receive a Disciplinary Action Form. The Disciplinary Action Form will serve as your next level of notification. Suspensions and expulsions must be approved by the National President.</p>' +
+'<p style="margin:0 0 10pt;font-size:10pt;font-weight:bold;">THE REGIONAL DIRECTOR MUST IMMEDIATELY SUBMIT THIS FORM TO MEMBERSHIP DEPARTMENT AT NATIONAL HEADQUARTERS, TO BE RECEIVED WITHIN FIVE (5) DAYS AFTER INITIAL ACTION TAKEN</p>' +
+'<p style="margin:0 0 14pt;font-size:10pt;font-style:italic;">(After reported allegations; when instructing to "cease and desist activity" AND prior to scheduling the investigation, etc.)</p>' +
+'<p style="margin:0 0 4pt;font-weight:bold;">CC:</p>' +
+ccBlock +
+'</body></html>';
+}
+
+// ─── ALLEGATIONS FORM COMPONENT ───────────────────────────────────────────────
+function AllegationsForm({form, upd, settings, allChapters, states}) {
+  const FLD = {border:"1px solid #D0C8C8",borderRadius:6,padding:"6px 9px",fontSize:12,width:"100%",boxSizing:"border-box"};
+  const LBL = {fontSize:10,fontWeight:600,color:"#888",textTransform:"uppercase",display:"block",marginBottom:3};
+  const C = "#8B1A1A";
+
+  const isNoChapter = ["member_at_large","inactive_member","applicant"].includes(form.allegSubjectStatus);
+
+  // Chapter search state - inline results
+  const [chapterSearch, setChapterSearch] = useState(form.allegChapterName || "");
+  const [chapterResults, setChapterResults] = useState([]);
+
+  useEffect(()=>{ if(!form.allegChapterName) setChapterSearch(""); },[form.allegChapterName]);
+  function searchChapters(q) {
+    setChapterSearch(q);
+    if (!q || q.length < 1) { setChapterResults([]); return; }
+    const ql = q.toLowerCase();
+    const results = allChapters.filter(ch =>
+      !ch.noName && (!form.stateName || inState(ch, form.stateName)) && (ch.name.toLowerCase().includes(ql) || (ch.num && ch.num.includes(q)))
+    ).slice(0, 8);
+    setChapterResults(results);
+  }
+
+  function selectChapter(ch) {
+    setChapterSearch(ch.name);
+    setChapterResults([]);
+    upd({
+      allegChapterName: ch.name,
+      allegChapterNum: ch.num || "",
+      allegSchool: ch.school || "",
+      allegAddr1: ch.addr1 || "",
+      allegCity: ch.city || "",
+      allegState: ch.st || "",
+      allegZip: ch.zip || "",
+      ...(!form.stateName && STATES.includes(ch.state) ? {stateName: ch.state} : {}),
+      ...(ch.adv ? {advisorName: ch.adv, advisorEmail: ch.advEmail || ""} : {}),
+    });
+  }
+
+  // Individuals list helpers
+  function updIndividual(idx, key, val) {
+    const next = [...(form.allegIndividuals || [])];
+    next[idx] = {...next[idx], [key]: val};
+    upd({allegIndividuals: next});
+  }
+  function addIndividual() {
+    upd({allegIndividuals: [...(form.allegIndividuals || []), {name:"",email:"",phone:""}]});
+  }
+  function removeIndividual(idx) {
+    upd({allegIndividuals: (form.allegIndividuals || []).filter((_,i) => i !== idx)});
+  }
+
+  // Team helpers
+  function updTeamMember(idx, key, val) {
+    const next = [...(form.allegTeam || [])];
+    next[idx] = {...next[idx], [key]: val};
+    // If setting isLead, clear others
+    if (key === "isLead" && val) {
+      next.forEach((t, i) => { if (i !== idx) next[i] = {...next[i], isLead: false}; });
+    }
+    upd({allegTeam: next});
+  }
+  function addTeamMember() {
+    upd({allegTeam: [...(form.allegTeam || []), {name:"",email:"",isLead:false}]});
+  }
+  function removeTeamMember(idx) {
+    upd({allegTeam: (form.allegTeam || []).filter((_,i) => i !== idx)});
+  }
+
+  const hasLead = (form.allegTeam || []).some(t => t.isLead && t.name);
+  const teamIsAssigned = (form.allegTeam || []).some(t => t.name);
+
+  return (
+    <div>
+      {/* Date received */}
+      <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          <div>
+            <label style={LBL}>Date Allegation Received</label>
+            <input type="date" style={FLD} value={form.letterDate} onChange={e=>upd({letterDate:e.target.value})}/>
+          </div>
+          <div>
+            <label style={LBL}>Signature Date</label>
+            <input type="date" style={FLD} value={form.allegSignDate||form.letterDate} onChange={e=>upd({allegSignDate:e.target.value})}/>
+          </div>
+        </div>
+      </div>
+
+      {/* Subject status + chapter affiliation */}
+      <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+        <div style={{fontWeight:600,fontSize:12,color:C,marginBottom:8}}>Chapter Affiliation</div>
+        <div style={{marginBottom:10}}>
+          <label style={LBL}>Subject Status</label>
+          <select style={{...FLD,fontSize:13}} value={form.allegSubjectStatus||"active_member"} onChange={e=>{
+            upd({allegSubjectStatus:e.target.value, allegChapterName:"", allegChapterNum:"", allegSchool:"", allegAddr1:"", allegCity:"", allegState:"", allegZip:""});
+            setChapterSearch(""); setChapterResults([]);
+          }}>
+            <option value="active_member">Active Member</option>
+            <option value="inactive_member">Inactive Member</option>
+            <option value="applicant">Applicant / Candidate / Pyramid</option>
+            <option value="member_at_large">Member-at-Large</option>
+          </select>
+        </div>
+
+        {isNoChapter ? (
+          <div style={{padding:"8px 12px",background:"#FDF0F0",borderRadius:6,fontSize:12,color:"#666"}}>
+            No chapter affiliation for this status type. This will be noted on the form.
+          </div>
+        ) : (
+          <div>
+            <label style={LBL}>Chapter</label>
+            <input style={{...FLD,marginBottom:4,fontSize:13}} placeholder="Search by chapter name or number…" value={chapterSearch} onChange={e=>searchChapters(e.target.value)}/>
+            {chapterResults.length > 0 && (
+              <div style={{border:"1px solid #D0C8C8",borderRadius:6,marginBottom:8,overflow:"hidden"}}>
+                {chapterResults.map((ch,i) => (
+                  <div key={ch.num+i} onClick={()=>selectChapter(ch)} style={{padding:"7px 12px",cursor:"pointer",borderBottom:"0.5px solid #EEE",fontSize:12,display:"flex",justifyContent:"space-between",background:"#fff"}}
+                    onMouseEnter={e=>e.currentTarget.style.background="#FDF0F0"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+                    <span><strong>{ch.name}</strong>{ch.num&&<span style={{color:"#888",fontSize:11,marginLeft:6}}>#{ch.num}</span>}</span>
+                    <span style={{fontSize:11,color:"#888"}}>{ch.state}</span>
+                  </div>
+                ))}
+                <div style={{padding:"5px 12px",fontSize:11,color:"#999",background:"#FAF8F8"}}>Not listed? Upload a chapter roster in Settings, or type below.</div>
+              </div>
+            )}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:6}}>
+              <div>
+                <label style={LBL}>Chapter Name</label>
+                <input style={FLD} value={form.allegChapterName||""} onChange={e=>upd({allegChapterName:e.target.value})}/>
+              </div>
+              <div>
+                <label style={LBL}>Chapter Number</label>
+                <input style={FLD} value={form.allegChapterNum||""} onChange={e=>upd({allegChapterNum:e.target.value})}/>
+              </div>
+              <div style={{gridColumn:"span 2"}}>
+                <label style={LBL}>School / University</label>
+                <input style={FLD} value={form.allegSchool||""} onChange={e=>upd({allegSchool:e.target.value})}/>
+              </div>
+              <div style={{gridColumn:"span 2"}}>
+                <label style={LBL}>Address</label>
+                <input style={FLD} value={form.allegAddr1||""} onChange={e=>upd({allegAddr1:e.target.value})}/>
+              </div>
+              <div><label style={LBL}>City</label><input style={FLD} value={form.allegCity||""} onChange={e=>upd({allegCity:e.target.value})}/></div>
+              <div style={{display:"grid",gridTemplateColumns:"70px 1fr",gap:6}}>
+                <div><label style={LBL}>State</label><input style={FLD} value={form.allegState||""} onChange={e=>upd({allegState:e.target.value})}/></div>
+                <div><label style={LBL}>Zip</label><input style={FLD} value={form.allegZip||""} onChange={e=>upd({allegZip:e.target.value})}/></div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Allegation summary */}
+      <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+        <div style={{fontWeight:600,fontSize:12,color:C,marginBottom:8}}>Alleged Violation</div>
+        <div style={{marginBottom:10}}>
+          <label style={LBL}>CoC Version in Effect at Time of Allegation</label>
+          <input type="date" style={FLD} value={form.allegCocDate||""} onChange={e=>upd({allegCocDate:e.target.value})} placeholder="Date CoC was in effect"/>
+        </div>
+        <label style={LBL}>Summary of Reported Allegation <span style={{color:"#C00",fontWeight:400}}>(required)</span></label>
+        <textarea rows={6} style={{...FLD,resize:"vertical",lineHeight:1.5,fontSize:12}} value={form.allegViolationSummary||""} onChange={e=>upd({allegViolationSummary:e.target.value})} placeholder="Describe the reported allegation in detail. Include how it was reported, who reported it, any evidence referenced, and the nature of the alleged conduct…"/>
+      </div>
+
+      {/* Individuals potentially involved */}
+      <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+          <div style={{fontWeight:600,fontSize:12,color:C}}>Individuals Potentially Involved</div>
+          <span style={{fontSize:11,color:"#888"}}>Optional — not always known at this stage</span>
+        </div>
+        {(form.allegIndividuals||[]).map((p,i) => (
+          <div key={i} style={{display:"grid",gridTemplateColumns:"2fr 2fr 2fr auto",gap:6,marginBottom:6,alignItems:"end"}}>
+            <div><label style={LBL}>Name</label><input style={FLD} value={p.name||""} onChange={e=>updIndividual(i,"name",e.target.value)} placeholder="Full name"/></div>
+            <div><label style={LBL}>Email</label><input style={FLD} value={p.email||""} onChange={e=>updIndividual(i,"email",e.target.value)} placeholder="Optional"/></div>
+            <div><label style={LBL}>Phone</label><input style={FLD} value={p.phone||""} onChange={e=>updIndividual(i,"phone",e.target.value)} placeholder="Optional"/></div>
+            <button onClick={()=>removeIndividual(i)} style={{background:"none",border:"none",color:"#C00",cursor:"pointer",fontSize:18,padding:"0 4px",alignSelf:"flex-end",marginBottom:1}}>×</button>
+          </div>
+        ))}
+        <button onClick={addIndividual} style={{background:"none",border:"1px dashed #D0C8C8",borderRadius:6,padding:"5px 12px",fontSize:11,cursor:"pointer",color:"#666",width:"100%",marginTop:4}}>
+          + Add Individual
+        </button>
+      </div>
+
+      {/* Actions taken */}
+      <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+        <div style={{fontWeight:600,fontSize:12,color:C,marginBottom:8}}>Actions Taken</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
+          <div>
+            <label style={LBL}>Cease and Desist Issued?</label>
+            <select style={FLD} value={form.allegCdIssued||"yes"} onChange={e=>upd({allegCdIssued:e.target.value})}>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div>
+            <label style={LBL}>Date C&D Issued</label>
+            <input type="date" style={FLD} value={form.allegCdDate||""} onChange={e=>upd({allegCdDate:e.target.value})}/>
+          </div>
+          <div>
+            <label style={LBL}>Allegations Presented to Subject?</label>
+            <select style={FLD} value={form.allegAllegsPresented||"yes"} onChange={e=>upd({allegAllegsPresented:e.target.value})}>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div>
+            <label style={LBL}>Date Allegations Presented</label>
+            <input type="date" style={FLD} value={form.allegAllegsPresentedDate||""} onChange={e=>upd({allegAllegsPresentedDate:e.target.value})}/>
+          </div>
+        </div>
+      </div>
+
+      {/* Investigation team */}
+      <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+          <div style={{fontWeight:600,fontSize:12,color:C}}>Investigation Team</div>
+          {!teamIsAssigned && (
+            <span style={{fontSize:11,padding:"2px 8px",background:"#FFF3CD",border:"1px solid #E8C84B",borderRadius:8,color:"#7A5E00"}}>⚠ Team not yet assigned</span>
+          )}
+          {teamIsAssigned && !hasLead && (
+            <span style={{fontSize:11,padding:"2px 8px",background:"#FFF3CD",border:"1px solid #E8C84B",borderRadius:8,color:"#7A5E00"}}>⚠ No lead designated</span>
+          )}
+          {teamIsAssigned && hasLead && (
+            <span style={{fontSize:11,padding:"2px 8px",background:"#EFF8EE",border:"1px solid #8BC48A",borderRadius:8,color:"#2D6B3A"}}>✓ Lead assigned</span>
+          )}
+        </div>
+        <p style={{fontSize:11,color:"#888",marginBottom:8}}>Leave blank to mark TBD, or add team members. Designate one as Lead Investigator.</p>
+        {(form.allegTeam||[]).map((t,i) => (
+          <div key={i} style={{display:"grid",gridTemplateColumns:"2fr 2fr auto auto",gap:6,marginBottom:6,alignItems:"end"}}>
+            <div><label style={LBL}>Name</label><input style={FLD} value={t.name||""} onChange={e=>updTeamMember(i,"name",e.target.value)} placeholder="Investigator name"/></div>
+            <div><label style={LBL}>Email</label><input style={FLD} value={t.email||""} onChange={e=>updTeamMember(i,"email",e.target.value)} placeholder="Optional"/></div>
+            <div style={{alignSelf:"flex-end",marginBottom:2}}>
+              <label style={{display:"flex",alignItems:"center",gap:4,fontSize:11,cursor:"pointer",whiteSpace:"nowrap"}}>
+                <input type="checkbox" checked={!!t.isLead} onChange={e=>updTeamMember(i,"isLead",e.target.checked)} style={{accentColor:C}}/>
+                Lead
+              </label>
+            </div>
+            <button onClick={()=>removeTeamMember(i)} style={{background:"none",border:"none",color:"#C00",cursor:"pointer",fontSize:18,padding:"0 4px",alignSelf:"flex-end",marginBottom:1}}>×</button>
+          </div>
+        ))}
+        <button onClick={addTeamMember} style={{background:"none",border:"1px dashed #D0C8C8",borderRadius:6,padding:"5px 12px",fontSize:11,cursor:"pointer",color:"#666",width:"100%",marginTop:4}}>
+          + Add Team Member
+        </button>
+        <div style={{marginTop:10}}>
+          <label style={LBL}>Date Team Notified / Formed</label>
+          <input type="date" style={FLD} value={form.allegTeamDate||""} onChange={e=>upd({allegTeamDate:e.target.value})}/>
+        </div>
+      </div>
+
+      {/* State + Coordinator (for CC) */}
+      <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+        <div style={{fontWeight:600,fontSize:12,color:C,marginBottom:8}}>Region / CC</div>
+        <div style={{marginBottom:10}}>
+          <label style={LBL}>State within Southern Region</label>
+          <select style={{...FLD,fontSize:13}} value={form.stateName||""} onChange={e=>upd({stateName:e.target.value})}>
+            <option value="">— Select a state —</option>
+            {states.map(s=><option key={s} value={s}>{s}</option>)}
+          </select>
+          {form.stateName && settings.coords[form.stateName]?.name && (
+            <div style={{marginTop:5,fontSize:11,color:C,padding:"4px 8px",background:"#FDF0F0",borderRadius:6}}>
+              <strong>Coordinator:</strong> {settings.coords[form.stateName].name} — will be included in CC
+            </div>
+          )}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          <div><label style={LBL}>Primary Advisor Name (CC)</label><input style={FLD} value={form.advisorName||""} onChange={e=>upd({advisorName:e.target.value})}/></div>
+          <div><label style={LBL}>Primary Advisor Email</label><input style={FLD} value={form.advisorEmail||""} onChange={e=>upd({advisorEmail:e.target.value})}/></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── SETTINGS MODAL ───────────────────────────────────────────────────────────
+function SettingsModal({settings,onSave,onClose,isFirst,roster,onRoster}){
+  const [rosterMsg,setRosterMsg]=useState("");
+  const [tmp,setTmp]=useState(JSON.parse(JSON.stringify(settings)));
+  const sigRef=useRef(null);
+  const chapterUploadRef=useRef(null);
+
+  function updRd(k,v){setTmp(s=>({...s,rd:{...s.rd,[k]:v}}));}
+  function updRep(k,v){setTmp(s=>({...s,rep:{...s.rep,[k]:v}}));}
+  function updCoord(st,k,v){setTmp(s=>({...s,coords:{...s.coords,[st]:{...s.coords[st],[k]:v}}}));}
+  function updNat(k,v){setTmp(s=>({...s,nat:{...s.nat,[k]:v}}));}
+
+  function handleSig(e){
+    const f=e.target.files[0];if(!f)return;
+    const r=new FileReader();r.onload=ev=>setTmp(s=>({...s,rd:{...s.rd,sigImg:ev.target.result}}));
+    r.readAsDataURL(f);
+  }
+
+  async function handleChapterUpload(e){
+    const f=e.target.files[0];e.target.value="";if(!f)return;
+    setRosterMsg("Reading "+f.name+"…");
+    try{const r=await parseRoster(f);await onRoster(r);
+      const split=r.chapters.filter(c=>c.state==="Florida"||c.state==="Georgia").length;
+      setRosterMsg("Loaded "+r.chapters.length+" chapters and "+r.members+" members."+(split?" "+split+" Florida/Georgia chapters have no North or South, so they appear under both.":""));
+    }catch(err){setRosterMsg(err.message);}
+  }
+
+  const S={background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:14,marginBottom:10};
+  const LBL={fontSize:11,fontWeight:600,color:"#666",textTransform:"uppercase",letterSpacing:".04em",display:"block",marginBottom:4};
+  const FLD={border:"1px solid #D0C8C8",borderRadius:6,padding:"6px 10px",fontSize:13,width:"100%"};
+  const G2={display:"grid",gridTemplateColumns:"1fr 1fr",gap:10};
+
+  return(
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.5)",zIndex:1000,overflowY:"auto",padding:"20px 0"}}>
+      <div style={{maxWidth:680,margin:"0 auto",background:"#F5F2EF",padding:20,borderRadius:12}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+          <h2 style={{color:"#8B1A1A",fontSize:17,fontWeight:600}}>{isFirst?"Welcome — Configure your region":"Regional Settings"}</h2>
+          {!isFirst&&<button onClick={onClose} style={{background:"none",border:"1px solid #ddd",borderRadius:6,padding:"4px 12px",cursor:"pointer"}}>✕ Close</button>}
+        </div>
+
+        <div style={S}>
+          <div style={{fontWeight:600,color:"#8B1A1A",marginBottom:10}}>Regional Director</div>
+          <div style={{...G2,marginBottom:10}}>
+            <div><label style={LBL}>Full Name</label><input style={FLD} value={tmp.rd.name} onChange={e=>updRd("name",e.target.value)}/></div>
+            <div><label style={LBL}>Email</label><input style={FLD} value={tmp.rd.email} onChange={e=>updRd("email",e.target.value)}/></div>
+          </div>
+          <div style={{marginBottom:10}}><label style={LBL}>Address Line 1</label><input style={FLD} value={tmp.rd.addr1} onChange={e=>updRd("addr1",e.target.value)}/></div>
+          <div style={{...G2,marginBottom:12}}>
+            <div><label style={LBL}>City</label><input style={FLD} value={tmp.rd.city} onChange={e=>updRd("city",e.target.value)}/></div>
+            <div style={{display:"grid",gridTemplateColumns:"80px 1fr",gap:8}}>
+              <div><label style={LBL}>State</label><input style={FLD} value={tmp.rd.state} onChange={e=>updRd("state",e.target.value)}/></div>
+              <div><label style={LBL}>Zip</label><input style={FLD} value={tmp.rd.zip} onChange={e=>updRd("zip",e.target.value)}/></div>
+            </div>
+          </div>
+          <div>
+            <label style={LBL}>Signature</label>
+            <div style={{display:"flex",gap:12,alignItems:"center"}}>
+              <div style={{flex:1,padding:"8px 14px",background:"#FDF0F0",border:"1px solid #D4AAAA",borderRadius:6,minHeight:44,display:"flex",alignItems:"center"}}>
+                {tmp.rd.sigImg?<img src={tmp.rd.sigImg} style={{height:36}} alt="sig"/>
+                  :<span style={{fontFamily:"'Brush Script MT','Segoe Script',cursive",fontSize:22,color:"#8B1A1A"}}>{tmp.rd.name||"Your Name"}</span>}
+              </div>
+              <div>
+                <button onClick={()=>sigRef.current.click()} style={{background:"#fff",border:"1px solid #ddd",borderRadius:6,padding:"5px 12px",fontSize:12,cursor:"pointer",display:"block",marginBottom:4}}>Upload image</button>
+                {tmp.rd.sigImg&&<button onClick={()=>setTmp(s=>({...s,rd:{...s.rd,sigImg:null}}))} style={{background:"none",border:"none",color:"#888",fontSize:11,cursor:"pointer",padding:0}}>Remove</button>}
+              </div>
+            </div>
+            <input ref={sigRef} type="file" accept="image/*" style={{display:"none"}} onChange={handleSig}/>
+          </div>
+        </div>
+
+        <div style={S}>
+          <div style={{fontWeight:600,color:"#8B1A1A",marginBottom:10}}>Regional Representative</div>
+          <div style={{...G2,marginBottom:10}}>
+            <div><label style={LBL}>Full Name</label><input style={FLD} value={tmp.rep.name} onChange={e=>updRep("name",e.target.value)}/></div>
+            <div><label style={LBL}>Email</label><input style={FLD} value={tmp.rep.email} onChange={e=>updRep("email",e.target.value)}/></div>
+          </div>
+          <div style={{marginBottom:10}}><label style={LBL}>Address Line 1</label><input style={FLD} value={tmp.rep.addr1} onChange={e=>updRep("addr1",e.target.value)}/></div>
+          <div style={G2}>
+            <div><label style={LBL}>City</label><input style={FLD} value={tmp.rep.city} onChange={e=>updRep("city",e.target.value)}/></div>
+            <div style={{display:"grid",gridTemplateColumns:"80px 1fr",gap:8}}>
+              <div><label style={LBL}>State</label><input style={FLD} value={tmp.rep.state} onChange={e=>updRep("state",e.target.value)}/></div>
+              <div><label style={LBL}>Zip</label><input style={FLD} value={tmp.rep.zip} onChange={e=>updRep("zip",e.target.value)}/></div>
+            </div>
+          </div>
+        </div>
+
+        <div style={S}>
+          <div style={{fontWeight:600,color:"#8B1A1A",marginBottom:10}}>State Coordinators</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+            {STATES.map(st=>(
+              <div key={st} style={{padding:10,background:"#F9F5F5",borderRadius:8,border:"0.5px solid #E8E0E0"}}>
+                <div style={{fontSize:11,fontWeight:600,color:"#555",marginBottom:5}}>{st}</div>
+                <input style={{...FLD,marginBottom:5,fontSize:12}} placeholder="Coordinator name" value={tmp.coords[st]?.name||""} onChange={e=>updCoord(st,"name",e.target.value)}/>
+                <input style={{...FLD,fontSize:12}} placeholder="Email" value={tmp.coords[st]?.email||""} onChange={e=>updCoord(st,"email",e.target.value)}/>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={S}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+            <div style={{fontWeight:600,color:"#8B1A1A"}}>National Officers</div>
+            {tmp.verified&&<span style={{fontSize:11,color:"#888"}}>Last verified: {tmp.verified}</span>}
+          </div>
+          {[["vp","National First Vice President"],["ss","S&S Southern Region"],["ipp","Internal Policies & Procedures, National HQ"]].map(([k,lbl])=>(
+            <div key={k} style={{marginBottom:8}}>
+              <label style={LBL}>{lbl}</label>
+              <input style={FLD} value={tmp.nat[k]} onChange={e=>updNat(k,e.target.value)}/>
+            </div>
+          ))}
+        </div>
+
+        <div style={S}>
+          <div style={{fontWeight:600,color:"#8B1A1A",marginBottom:6}}>Chapter and Member Roster</div>
+          <p style={{fontSize:12,color:"#666",marginBottom:8}}>Upload an Excel or Word roster. It replaces the sample names and stays in this browser only. {roster?<strong>Loaded: {roster.file} — {roster.chapters.length} chapters, {roster.members} members ({roster.loaded})</strong>:<strong>No roster loaded — using sample names.</strong>}</p>
+          <button onClick={()=>chapterUploadRef.current.click()} style={{background:"#fff",border:"1px solid #ddd",borderRadius:6,padding:"6px 14px",fontSize:12,cursor:"pointer"}}>Upload roster (.xlsx / .docx)</button>
+          {roster&&<button onClick={()=>{onRoster(null);setRosterMsg("Roster removed from this browser.");}} style={{marginLeft:8,background:"none",border:"none",color:"#C00",fontSize:12,cursor:"pointer"}}>Remove roster</button>}
+          {rosterMsg&&<div style={{fontSize:12,marginTop:8,color:"#8B1A1A"}}>{rosterMsg}</div>}
+          <input ref={chapterUploadRef} type="file" accept=".docx,.xlsx,.xls,.csv" style={{display:"none"}} onChange={handleChapterUpload}/>
+        </div>
+
+        <div style={{display:"flex",gap:10,marginTop:4}}>
+          <button onClick={()=>{onSave({...tmp,verified:todayISO()});}} style={{background:"#8B1A1A",color:"#fff",border:"none",borderRadius:6,padding:"10px 20px",fontSize:13,fontWeight:500,cursor:"pointer",flex:1}}>Save &amp; Mark Verified</button>
+          <button onClick={()=>onSave({...tmp})} style={{background:"#fff",border:"1px solid #ddd",borderRadius:6,padding:"10px 20px",fontSize:13,cursor:"pointer"}}>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── VIOLATION SELECTOR ───────────────────────────────────────────────────────
+function ViolationSelector({form,subjectType,selected,onChange,vioSearch,onSearchChange}){
+  const [expanded,setExpanded]=useState({});
+  const sk=subjectType==="chapter"?"ch":subjectType==="applicant"?"ap":"m";
+  const available=useMemo(()=>{
+    const q=(vioSearch||"").toLowerCase();
+    return VIO.filter(v=>{
+      if(v[sk]===null||v[sk]===undefined)return false;
+      if(!q)return true;
+      return v.c.toLowerCase().includes(q)||v.d.toLowerCase().includes(q);
+    });
+  },[subjectType,vioSearch]);
+  const bySec=useMemo(()=>{const m={};available.forEach(v=>{(m[v.s]=m[v.s]||[]).push(v);});return m;},[available]);
+  function toggle(c){onChange(selected.includes(c)?selected.filter(x=>x!==c):[...selected,c]);}
+  function toggleSec(s){setExpanded(e=>({...e,[s]:!e[s]}));}
+  return(
+    <div>
+      <input style={{border:"1px solid #D0C8C8",borderRadius:6,padding:"7px 10px",fontSize:13,width:"100%",marginBottom:8,boxSizing:"border-box"}} placeholder="Filter violations by code or keyword…" value={vioSearch} onChange={e=>onSearchChange(e.target.value)}/>
+      {Object.entries(bySec).sort(([a],[b])=>+a-+b).map(([sec,vl])=>{
+        const sn=+sec;const selN=vl.filter(v=>selected.includes(v.c)).length;const isOpen=expanded[sec]!==undefined?expanded[sec]:!!vioSearch;
+        return(
+          <div key={sec} style={{marginBottom:4,border:`1px solid ${selN>0?"#C0A0A0":"#E8E0E0"}`,borderRadius:8,overflow:"hidden"}}>
+            <div onClick={()=>toggleSec(sec)} style={{padding:"8px 12px",background:selN>0?"#FDF0F0":"#F9F5F5",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",userSelect:"none"}}>
+              <span style={{fontSize:13,fontWeight:500,color:selN>0?"#8B1A1A":"#333"}}>Section {sec}: {SEC[sn]}</span>
+              <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                {selN>0&&<span style={{background:"#8B1A1A",color:"#fff",borderRadius:10,fontSize:11,padding:"1px 7px",fontWeight:600}}>{selN}</span>}
+                <span style={{color:"#888",fontSize:11}}>{isOpen?"▲":"▼"}</span>
+              </div>
+            </div>
+            {isOpen&&vl.map(v=>{const chk=selected.includes(v.c);return(
+              <div key={v.c} onClick={()=>toggle(v.c)} style={{padding:"8px 12px",cursor:"pointer",borderTop:"0.5px solid #EEE",background:chk?"#FEF8F8":"#fff",display:"flex",gap:10,alignItems:"flex-start"}}
+                onMouseEnter={e=>e.currentTarget.style.background=chk?"#FEF8F8":"#FDF5F5"}
+                onMouseLeave={e=>e.currentTarget.style.background=chk?"#FEF8F8":"#fff"}>
+                <input type="checkbox" readOnly checked={chk} style={{marginTop:3,accentColor:"#8B1A1A",cursor:"pointer",flexShrink:0}}/>
+                <div style={{fontSize:12,lineHeight:1.5}}>
+                  <strong style={{color:"#8B1A1A"}}>{v.c}</strong> {v.d.length>130?v.d.substring(0,130)+"…":v.d}
+                  {chk&&<div style={{marginTop:3,color:"#555",fontStyle:"italic",fontSize:11}}>→ {sanctionText(v,sk,form)}</div>}
+                </div>
+              </div>
+            );})}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── EDITABLE PREVIEW ─────────────────────────────────────────────────────────
+function EditablePreview({html,edited,stale,canKeep,onEdit,onReset,onKeep}){
+  const ref=useRef(null);const last=useRef(null);
+  useEffect(()=>{if(last.current!==html&&ref.current){ref.current.innerHTML=html;last.current=html;}},[html]);
+  const btn={background:"#fff",border:"1px solid #B8860B",borderRadius:4,padding:"3px 9px",fontSize:11,cursor:"pointer",color:"#7A5E00",marginLeft:6};
+  return(
+    <div>
+      {edited&&(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"6px 10px",background:stale?"#FDE8E8":"#FFF8E0",border:"1px solid "+(stale?"#C00":"#E8C84B"),borderRadius:6,marginBottom:8,fontSize:12}}>
+        <span style={{color:stale?"#9B1C1C":"#7A5E00"}}>{stale?(canKeep?"The form changed after you edited this document, so your edited copy is out of date.":"This edited copy no longer contains this person's name. Rebuild it from the form."):"Manually edited — your changes will be downloaded."}</span>
+        <span style={{whiteSpace:"nowrap"}}><button onClick={onReset} style={btn}>Rebuild from form</button>{stale&&canKeep&&<button onClick={onKeep} style={btn}>Keep my edits</button>}</span>
+      </div>)}
+      <div ref={ref} className="docprev" contentEditable="true" suppressContentEditableWarning={true}
+        onInput={()=>{last.current=ref.current.innerHTML;onEdit(last.current);}}
+        style={{fontFamily:"Arial,sans-serif",fontSize:"11pt",lineHeight:1.6,color:"#111",padding:"24px 28px",background:"#fff",border:"1px solid #E8E0E0",borderRadius:8,minHeight:380,outline:"none",boxShadow:"inset 0 1px 4px rgba(0,0,0,.04)"}}/>
+    </div>
+  );
+}
+
+// ─── RATIONALE PANEL ──────────────────────────────────────────────────────────
+function RationalePanel({form,selectedViolations,subjectType,rationale,onChange,reportText,tables,memberName}){
+  const sk=subjectType==="chapter"?"ch":subjectType==="applicant"?"ap":"m";
+  const selVios=VIO.filter(v=>selectedViolations.includes(v.c)&&v[sk]);
+  if(selVios.length===0)return<div style={{fontSize:12,color:"#aaa",padding:10}}>Select violations above to enter rationale.</div>;
+  return(
+    <div>
+      {reportText&&(
+        <div style={{marginBottom:12,padding:10,background:"#F0F4FF",border:"1px solid #C0D0F0",borderRadius:8}}>
+          <div style={{fontSize:11,fontWeight:600,color:"#334",marginBottom:6}}>Investigation Report Reference — select text below and copy to rationale fields</div>
+          <div style={{maxHeight:140,overflowY:"auto",fontSize:11,color:"#333",lineHeight:1.5,userSelect:"text",cursor:"text",whiteSpace:"pre-wrap"}}>{reportText}</div>
+        </div>
+      )}
+      {selVios.map(v=>{const found=findRationale(tables||[],memberName,v.c);return(
+        <div key={v.c} style={{marginBottom:12,padding:10,background:"#FDF8F8",borderRadius:8,border:"0.5px solid #E8D8D8"}}>
+          <div style={{fontSize:12,fontWeight:600,color:"#8B1A1A",marginBottom:4}}>{v.c} — {v.d.substring(0,80)}{v.d.length>80?"…":""}</div>
+          <div style={{fontSize:11,color:"#555",marginBottom:6,fontStyle:"italic"}}>{sanctionText(v,sk,form)}</div>
+          {found&&found!==rationale[v.c]&&<div style={{fontSize:12,background:"#F0F4FF",border:"1px solid #C0D0F0",borderRadius:6,padding:8,marginBottom:6}}><strong>From the report:</strong> {found} <button onClick={()=>onChange({...rationale,[v.c]:found})} style={{marginLeft:6,background:"#334E8B",color:"#fff",border:"none",borderRadius:4,padding:"2px 8px",fontSize:11,cursor:"pointer"}}>Use this →</button></div>}
+          <label style={{fontSize:10,fontWeight:600,color:"#888",textTransform:"uppercase",display:"block",marginBottom:3}}>Rationale for {memberName||"this member"}</label>
+          <textarea rows={3} style={{border:"1px solid #D0C8C8",borderRadius:6,padding:"6px 8px",fontSize:12,width:"100%",boxSizing:"border-box",fontFamily:"inherit",lineHeight:1.5,resize:"vertical"}}
+            value={rationale[v.c]||""} onChange={e=>onChange({...rationale,[v.c]:e.target.value})}
+            placeholder="Enter rationale… or copy from the investigation report reference above"/>
+        </div>);
+      })}
+    </div>
+  );
+}
+
+// ─── SESSION BANNER ───────────────────────────────────────────────────────────
+function SessionBanner({session,onUpload,onRemove,docType}){
+  const needsReport=docType==="sanction"||docType==="probation";
+  const fileRef=useRef(null);
+  if(!needsReport)return null;
+  return(
+    <div style={{margin:"0 0 10px",padding:"10px 14px",background:session.reportLoaded?"#EFF8EE":"#FFF8E0",border:`1px solid ${session.reportLoaded?"#8BC48A":"#E8C84B"}`,borderRadius:8,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+      <div>
+        <span style={{fontSize:13,fontWeight:500,color:session.reportLoaded?"#2D6B3A":"#7A5E00"}}>
+          {session.reportLoaded?`Investigation report loaded: ${session.reportFileName}`:"Investigation report not loaded for this session"}
+        </span>
+        {!session.reportLoaded&&<div style={{fontSize:11,color:"#888",marginTop:2}}>Upload once to pre-fill General Summary, University Action, and investigation dates across all forms this session.</div>}
+        {session.reportData.error&&<div style={{fontSize:12,color:"#9B1C1C",marginTop:2}}>{session.reportData.error}</div>}
+        {session.reportLoaded&&session.reportData.unread.length>0&&<div style={{fontSize:12,color:"#9B1C1C",marginTop:2}}>Could not read: {session.reportData.unread.join(", ")}. Please enter by hand.</div>}
+      </div>
+      <div>
+        <button onClick={()=>fileRef.current.click()} style={{background:session.reportLoaded?"#fff":"#8B1A1A",color:session.reportLoaded?"#333":"#fff",border:`1px solid ${session.reportLoaded?"#ddd":"#8B1A1A"}`,borderRadius:6,padding:"5px 12px",fontSize:12,cursor:"pointer"}}>
+          {session.reportLoaded?"Re-upload":"Upload Report"}
+        </button>
+        <input ref={fileRef} type="file" accept=".docx" style={{display:"none"}} onChange={e=>{const f=e.target.files[0];e.target.value="";if(f)onUpload(f);}}/>
+        {session.reportLoaded&&<button onClick={onRemove} style={{marginLeft:6,background:"none",border:"none",color:"#C00",fontSize:12,cursor:"pointer"}}>Remove</button>}
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+function App(){
+  const [settings,setSettings]=useState(()=>loadSettings()||DEFAULT_SETTINGS);
+  const [showSettings,setShowSettings]=useState(()=>!loadSettings());
+  const noReport={reportLoaded:false,reportFileName:"",caseId:"",reportData:{rawText:"",tables:[],unread:[]}};
+  const [session,setSession]=useState(noReport);
+  const [roster,setRosterState]=useState(null);
+  useEffect(()=>{getRoster().then(r=>r&&setRosterState(r)).catch(()=>{});},[]);
+  async function saveRoster(r){await setRoster(r).catch(()=>{});setRosterState(r);}
+
+  // Connection to the case database
+  const linked=!!(window.DST&&window.DST.configured);
+  const [db,setDb]=useState(null);
+  const [dbErr,setDbErr]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState(null);
+  const signRef=useRef(null);
+  const loadCases=useCallback(async()=>{try{const d=await window.DST.call("load");setDb(d);setDbErr("");}catch(e){if(e.code==="AUTH"||e.code==="DENIED")setDb(null);setDbErr(e.message);}},[]);
+  useEffect(()=>{if(!linked)return;if(window.DST.signedIn())loadCases();return window.DST.onChange(ok=>{if(ok)loadCases();else setDb(null);});},[]);
+  useEffect(()=>{if(linked&&!db&&signRef.current)window.DST.button(signRef.current).catch(e=>setDbErr(e.message));},[linked,db]);
+
+  const emptyForm=useCallback(()=>({
+    docType:"member_cnd",subjectType:"member",stateName:"",
+    caseId:"",createdCaseId:"",requestId:"",noChapter:false,chapterSearch:"",tier5C:"",
+    memberSearch:"",memberNum:"",memberName:"",memberAddr1:"",memberCity:"",memberSt:"",memberZip:"",memberEmail:"",
+    chapterName:"",chapterNum:"",chapterAddr:"",chapterEmail:"",
+    sameAddress:true,memberSchoolAddr1:"",memberSchoolCity:"",memberSchoolSt:"",memberSchoolZip:"",
+    letterDate:todayISO(),cdDate:todayISO(),liftDate:todayISO(),cocVersion:"August 2025",
+    probationEndDate:"",
+    investigationBegan:"",investigationEnded:"",cdLetterDate:"",actionsExplained:"yes",
+    generalSummary:"",universityAction:"There was no University Action to report.",
+    selectedViolations:[],vioSearch:"",
+    sanctionType:"",sanctionOther:"",fineOverride:"",rehabPlan:"yes",paraphernalia:"shall_not",
+    incidents:[{name:"",members:[]}],
+    otherInvestigated:[],oi_name:"",oi_num:"",oi_email:"",
+    advisorName:"",advisorEmail:"",
+    // Allegations Report fields
+    allegSubjectStatus:"active_member",
+    allegChapterName:"",allegChapterNum:"",allegSchool:"",allegAddr1:"",allegCity:"",allegState:"",allegZip:"",
+    allegViolationSummary:"",allegCocDate:"",allegSignDate:"",
+    allegCdIssued:"yes",allegCdDate:"",
+    allegAllegsPresented:"yes",allegAllegsPresentedDate:"",
+    allegTeam:[],allegTeamDate:"",
+    allegIndividuals:[],
+    searchResults:[],batchMembers:[],activeBatch:0,
+    batchSearch:"",batchSearchResults:[],showBatchManual:false,
+    bm_name:"",bm_num:"",bm_addr1:"",bm_city:"",bm_st:"",bm_zip:"",bm_email:"",
+  }),[]);
+
+  const [form,setForm]=useState(emptyForm);
+  const [edits,setEdits]=useState({});          // "kind:person" -> {html, base}
+  const [rationale,setRationale]=useState({});  // person -> violation -> text
+  const [activeKind,setActiveKind]=useState(0);
+  const nextUid=useRef(1);
+
+  const upd=useCallback(p=>setForm(f=>({...f,...p})),[]);
+
+  function saveAndClose(s){saveSettings(s);setSettings(s);setShowSettings(false);}
+
+  function reportPatch(d){
+    const p={};
+    ["generalSummary","universityAction","investigationBegan","investigationEnded"].forEach(k=>{if(d[k])p[k]=d[k];});
+    if(d.cdDate)p.cdLetterDate=d.cdDate;
+    return p;
+  }
+  async function handleReportUpload(file){
+    const data=await parseReport(file);
+    if(data.error){setSession({...noReport,reportData:{...noReport.reportData,error:data.error}});return;}
+    setSession({reportLoaded:true,reportFileName:file.name,caseId:form.caseId,reportData:data});
+    upd(reportPatch(data));
+  }
+  function startNew(){setForm({...emptyForm(),...reportPatch(session.reportData)});setEdits({});setRationale({});setActiveKind(0);setNotice(null);}
+
+  // Sample people appear only until a real roster is loaded
+  const usingSamples=!roster;
+  const allChapters=useMemo(()=>roster?roster.chapters:CHAPTERS,[roster]);
+  const stateChapters=useMemo(()=>form.stateName?allChapters.filter(c=>inState(c,form.stateName)):[],[form.stateName,allChapters]);
+  const myStates=db?db.user.states:STATES;
+  const chAddr=ch=>ch.addr1?[ch.addr1,[ch.city,[ch.st,ch.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", "):"";
+  const chFields=ch=>ch.noName?{}:{chapterName:ch.name,chapterNum:ch.num||"",chapterAddr:chAddr(ch),chapterEmail:ch.email||""};
+  const advisorPatch=ch=>ch.adv?{advisorName:ch.adv,advisorEmail:ch.advEmail||""}:{};
+
+  function searchMembers(q,isBatch=false){
+    const key=isBatch?"batchSearch":"memberSearch";
+    const rKey=isBatch?"batchSearchResults":"searchResults";
+    if(!q||q.length<2){upd({[key]:q,[rKey]:[]});return;}
+    const ql=q.toLowerCase();const results=[];
+    stateChapters.forEach(ch=>ch.members&&ch.members.forEach(m=>{
+      if(m.name.toLowerCase().includes(ql)||(m.num||"").includes(q))results.push({...m,chapter:ch});
+    }));
+    upd({[key]:q,[rKey]:results.slice(0,8)});
+  }
+
+  function selectMember(m){
+    const ch=m.chapter;
+    upd({memberSearch:m.name,searchResults:[],memberNum:m.num||"",memberName:m.name,
+      memberAddr1:m.addr1||"",memberCity:m.city||"",memberSt:m.st||"",memberZip:m.zip||"",memberEmail:m.email||"",
+      sameAddress:!m.sAddr1,memberSchoolAddr1:m.sAddr1||"",memberSchoolCity:m.sCity||"",memberSchoolSt:m.sSt||"",memberSchoolZip:m.sZip||"",
+      chapterSearch:"",noChapter:false,...chFields(ch),...advisorPatch(ch)});
+    setRationale(r=>{const n={...r};delete n.main;return n;}); // a new person never inherits the last one's rationale
+  }
+  function selectChapter(ch){
+    upd({chapterSearch:"",noChapter:false,...chFields(ch),...advisorPatch(ch),
+      ...(form.subjectType==="chapter"&&ch.pres?{memberName:ch.pres,memberEmail:ch.presEmail||ch.email||"",memberAddr1:ch.addr1||"",memberCity:ch.city||"",memberSt:ch.st||"",memberZip:ch.zip||""}:{})});
+  }
+  const chapterHits=useMemo(()=>{const q=form.chapterSearch.toLowerCase();return q?stateChapters.filter(c=>!c.noName&&(c.name.toLowerCase().includes(q)||(c.num||"").includes(q))).slice(0,8):[];},[form.chapterSearch,stateChapters]);
+
+  function addToBatch(bm,extra){upd({batchMembers:[...form.batchMembers,{...bm,uid:"p"+nextUid.current++}],activeBatch:form.batchMembers.length+1,...extra});}
+  function addBatchMember(m){
+    addToBatch({num:m.num||"",name:m.name,addr1:m.addr1||"",city:m.city||"",st:m.st||"",zip:m.zip||"",email:m.email||"",sAddr1:m.sAddr1||"",sCity:m.sCity||"",sSt:m.sSt||"",sZip:m.sZip||"",...chFields(m.chapter)},{batchSearch:"",batchSearchResults:[]});
+  }
+  function addManualBatchMember(){
+    if(!form.bm_name.trim())return;
+    addToBatch({num:form.bm_num,name:form.bm_name.trim(),addr1:form.bm_addr1,city:form.bm_city,st:form.bm_st,zip:form.bm_zip,email:form.bm_email},
+      {showBatchManual:false,bm_name:"",bm_num:"",bm_addr1:"",bm_city:"",bm_st:"",bm_zip:"",bm_email:""});
+  }
+  function removeBatchMember(idx){
+    const uid=form.batchMembers[idx].uid;const nb=form.batchMembers.filter((_,i)=>i!==idx);
+    upd({batchMembers:nb,activeBatch:Math.min(form.activeBatch,nb.length)});
+    setRationale(r=>{const n={...r};delete n[uid];return n;});
+    setEdits(e=>Object.fromEntries(Object.entries(e).filter(([k])=>!k.endsWith(":"+uid))));
+  }
+
+  const isSanctionDoc=form.docType==="sanction";
+  const isProbationDoc=form.docType==="probation";
+  const isCndDoc=form.docType==="member_cnd";
+  const isLiftDoc=form.docType==="cnd_lift";
+  const isAllegationsDoc=form.docType==="allegations";
+  const needsViolations=isCndDoc||isSanctionDoc;
+  const autoFine=useMemo(()=>calcLargestFine(form),[form.selectedViolations,form.subjectType,form.tier5C]);
+  const theCase=db&&form.caseId?db.cases.find(c=>c.case_id===form.caseId):null;
+
+  const mainMember={uid:"main",num:form.memberNum,name:form.memberName.trim(),addr1:form.memberAddr1,city:form.memberCity,st:form.memberSt,zip:form.memberZip,email:form.memberEmail};
+  const allMembers=isAllegationsDoc?[{uid:"alleg",name:""}]:[mainMember,...form.batchMembers];
+  const kinds=KINDS[form.docType];
+  const kindIdx=Math.min(activeKind,kinds.length-1);
+
+  // Build every document once from the form; an edited copy sits on top and remembers what it was based on.
+  const docs=useMemo(()=>{
+    const out=[];
+    allMembers.forEach(m=>kinds.forEach(k=>{
+      const key=k+":"+m.uid,d=renderDoc(k,m,form,settings,rationale,allMembers),e=edits[key];
+      const body=e?e.html:d.body;
+      const hasName=!m.name||body.replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").includes(esc(m.name).replace(/\s+/g," "));
+      out.push({key,kind:k,m,base:d.body,pre:d.pre,post:d.post,body,edited:!!e,stale:!!e&&(e.base!==d.body||!hasName),canKeep:hasName});
+    }));
+    return out;
+  },[form,settings,rationale,edits]);
+
+  const blockers=useMemo(()=>{
+    const b=[];const who=m=>m.name||"Member 1";
+    if(linked&&!db)b.push("Sign in");
+    if(linked&&db&&!db.user.can.prepare)b.push("A role that prepares letters. Yours is "+db.user.role+", which can view cases but not start them or prepare letters");
+    if(isAllegationsDoc){
+      if(!form.allegViolationSummary.trim())b.push("Allegation summary");
+      if(form.allegSubjectStatus==="active_member"&&!form.allegChapterName.trim())b.push("Chapter");
+      if(linked&&!form.stateName)b.push("State");
+      if(linked&&!isoDate(form.letterDate))b.push("Date allegation received");
+    }else{
+      if(linked&&!form.caseId)b.push("Case ID");
+      if(!form.memberName.trim())b.push(form.subjectType==="chapter"?"Chapter president's name":"Member name");
+      if(!form.noChapter&&!form.chapterName.trim()&&allMembers.some(m=>!m.chapterName))b.push("Chapter (or check “No chapter affiliation”)");
+      if(needsViolations&&!form.selectedViolations.length)b.push("At least one violation");
+      if(isSanctionDoc){
+        if(!form.generalSummary.trim())b.push("General Summary");
+        if(!form.sanctionType)b.push("Sanction type");
+        if(form.sanctionType==="other"&&!form.sanctionOther.trim())b.push("Description of the other sanction");
+        if(form.subjectType==="chapter"&&form.selectedViolations.includes("5C")&&!form.tier5C)b.push("How late the audit report was (5C)");
+        allMembers.forEach(m=>{const miss=form.selectedViolations.filter(c=>!((rationale[m.uid]||{})[c]||"").trim());if(miss.length)b.push("Rationale for "+who(m)+": "+miss.join(", "));});
+      }
+    }
+    docs.filter(d=>d.stale).forEach(d=>b.push("Out-of-date edited "+DOCS[d.kind].label+(d.m.name?" for "+d.m.name:"")+" — rebuild it or keep your edits"));
+    return b;
+  },[form,rationale,docs,db,linked]);
+
+  const warnings=useMemo(()=>{
+    const w=[];
+    docs.forEach(d=>{const p=placeholders(d.body);if(p.length)w.push((d.m.name?d.m.name+" — ":"")+DOCS[d.kind].label+": "+p.join(", ").slice(0,200));});
+    if(session.reportLoaded&&isSanctionDoc&&session.caseId&&form.caseId&&session.caseId!==form.caseId)w.push("The loaded investigation report was uploaded for "+session.caseId+", not "+form.caseId+". Check the General Summary.");
+    if(theCase&&["Passed to National","C&D Lifted","Dismissed","Referred to National"].includes(theCase.status))w.push(form.caseId+" is closed ("+theCase.status+").");
+    const seen={};allMembers.forEach(m=>{const k=m.num||m.name.toLowerCase();if(k&&seen[k])w.push(m.name+" is listed twice.");seen[k]=1;});
+    if(isSanctionDoc&&form.selectedViolations.some(c=>c==="8L"||c==="9H")&&form.subjectType==="member")w.push("8L/9H: the $5,000 fine is for a Member; a Non-Chapter Member is expelled. Check the fine and sanction type.");
+    return w;
+  },[docs,session,theCase]);
+
+  const ready=blockers.length===0&&!busy;
+
+  function fileNameFor(d){
+    if(d.kind==="AllegationsReport"){const ch=(form.allegChapterName||"Allegation").replace(/[^A-Za-z ]/g,"").replace(/ +/g,"-").substring(0,20);return"SR_AllegationReport_"+ch+"_"+(form.letterDate||todayISO()).replace(/-/g,"")+".doc";}
+    return buildFileName(d.m.name,formFor(d.m,form).chapterName,form.stateName,form.letterDate,DOCS[d.kind].file);
+  }
+  function downloadAll(list){
+    const used={};
+    list.forEach((d,i)=>{
+      let fn=fileNameFor(d);used[fn]=(used[fn]||0)+1;if(used[fn]>1)fn=fn.replace(/\.doc$/,"_"+used[fn]+".doc");
+      const html=d.pre!==null?d.pre+d.body+d.post:wrapForWord(d.body,fn);
+      setTimeout(()=>downloadWord(html,fn),i*300);
+    });
+  }
+
+  async function generateAll(){
+    if(!ready)return;
+    const list=docs;setNotice(null);
+    const ccNames=lines=>lines.join(" | ");
+    if(linked&&!(isAllegationsDoc&&form.createdCaseId)){
+      setBusy(true);
+      try{
+        if(isAllegationsDoc){
+          const reqId=form.requestId||window.DST.newId();if(!form.requestId)upd({requestId:reqId});
+          const team=form.allegTeam.filter(t=>t.name),lead=team.find(t=>t.isLead)||{};
+          const label={active_member:"Active Member",inactive_member:"Inactive Member",applicant:"Applicant",member_at_large:"Member-at-Large"}[form.allegSubjectStatus];
+          const r=await window.DST.call("createCase",{request_id:reqId,state:form.stateName,case_opened_date:form.letterDate,
+            subject_type:form.subjectType==="chapter"?"Chapter":label,chapter_name:form.allegChapterName,chapter_num:form.allegChapterNum,
+            allegations_summary:form.allegViolationSummary,investigation_lead:lead.name||"",investigation_lead_email:lead.email||"",
+            investigation_team:team.map(t=>t.name).join(" | "),rd_name:settings.rd.name,file_name:fileNameFor(list[0]),
+            cc_list:ccNames(buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings))});
+          upd({createdCaseId:r.case_id,caseId:r.case_id});
+          setNotice({ok:true,text:"Case "+r.case_id+" opened and saved. Use this Case ID for every later document."});
+        }else{
+          await window.DST.call("logDocuments",{case_id:form.caseId,docs:list.map(d=>{const f=formFor(d.m,form),chap=form.subjectType==="chapter";return{
+            doc_type:d.kind,subject_name:chap?f.chapterName:d.m.name,subject_num:chap?f.chapterNum:d.m.num,chapter_name:f.chapterName,
+            violations:needsViolations?form.selectedViolations.join(", "):"",file_name:fileNameFor(d),
+            cc_list:ccNames(d.kind==="DAF"?buildDAFCC(settings):d.kind==="ISR"?[]:buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings))};})});
+          setNotice({ok:true,text:list.length+" document"+(list.length>1?"s":"")+" recorded under "+form.caseId+" as drafts. Mark them sent in the Dashboard."});
+        }
+      }catch(e){setBusy(false);setNotice({ok:false,text:e.message+" No files were downloaded."});return;}
+      setBusy(false);loadCases();
+    }
+    downloadAll(list);
+  }
+
+  function pickCase(id){
+    const c=db.cases.find(x=>x.case_id===id);if(!c){upd({caseId:""});return;}
+    const ch=allChapters.find(x=>!x.noName&&((c.chapter_num&&x.num===c.chapter_num)||x.name.toLowerCase()===c.chapter_name.toLowerCase()));
+    const moved=form.stateName!==c.state;
+    upd({caseId:id,stateName:c.state,...(moved?clearPeople:{}),noChapter:!c.chapter_name,subjectType:c.subject_type==="Chapter"?"chapter":/^Applicant/.test(c.subject_type)?"applicant":"member",selectedViolations:[],
+      chapterName:c.chapter_name,chapterNum:c.chapter_num,chapterAddr:ch?chAddr(ch):"",chapterEmail:ch?ch.email||"":"",...(ch?advisorPatch(ch):{})});
+    if(moved){setEdits({});setRationale({});}
+  }
+  const clearPeople={memberSearch:"",searchResults:[],memberNum:"",memberName:"",memberAddr1:"",memberCity:"",memberSt:"",memberZip:"",memberEmail:"",sameAddress:true,memberSchoolAddr1:"",memberSchoolCity:"",memberSchoolSt:"",memberSchoolZip:"",chapterName:"",chapterNum:"",chapterAddr:"",chapterEmail:"",chapterSearch:"",batchMembers:[],activeBatch:0};
+  const priorCnd=db&&form.caseId?db.documents.filter(d=>d.case_id===form.caseId&&d.doc_type==="CandD"):[];
+
+  const daysSince=useMemo(()=>settings.verified?Math.floor((new Date()-new Date(settings.verified))/86400000):999,[settings.verified]);
+  const tabs=allMembers.map((m,i)=>({key:m.uid,label:m.name||"Member "+(i+1)}));
+  const shown=docs.find(d=>d.kind===kinds[kindIdx]&&d.m.uid===(allMembers[form.activeBatch]||allMembers[0]).uid);
+  const checks=(
+    <div style={{marginTop:12}}>
+      {notice&&<div style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:13,fontWeight:500,background:notice.ok?"#EFF8EE":"#FDE8E8",border:"1px solid "+(notice.ok?"#8BC48A":"#C00"),color:notice.ok?"#2D6B3A":"#9B1C1C"}}>{notice.text}</div>}
+      {blockers.length>0&&<div data-t="blockers" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FDF0F0",border:"1px solid #D4AAAA",color:"#8B1A1A"}}><strong>Needed before you can generate:</strong>{blockers.map((x,i)=><div key={i}>• {x}</div>)}</div>}
+      {warnings.length>0&&<div data-t="warnings" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FFF8E0",border:"1px solid #E8C84B",color:"#7A5E00"}}><strong>Check these (they won't stop you):</strong>{warnings.slice(0,12).map((x,i)=><div key={i}>• {x}</div>)}{warnings.length>12&&<div>…and {warnings.length-12} more</div>}</div>}
+      <button onClick={generateAll} disabled={!ready} style={{width:"100%",padding:13,background:ready?"#8B1A1A":"#ccc",color:"#fff",border:"none",borderRadius:8,fontSize:14,fontWeight:500,cursor:ready?"pointer":"not-allowed"}}>
+        {busy?"Saving to the case database…":isAllegationsDoc?(form.createdCaseId?"⬇ Download again ("+form.createdCaseId+")":linked?"⬇ Open case and generate Allegations Report (.doc)":"⬇ Generate Allegations Report (.doc)"):isSanctionDoc?`⬇ Generate ${tabs.length} × (Sanction + DAF + ISR)`:tabs.length>1?`⬇ Generate All ${tabs.length} Letters`:"⬇ Generate Letter (.doc)"}
+      </button>
+      {isAllegationsDoc&&<div style={{marginTop:6,fontSize:11,color:"#888",textAlign:"center"}}>{form.createdCaseId?"Changes made after the case was opened go into the download, not the case record.":"Must be submitted to National HQ within 5 days of initial action."}</div>}
+      {isSanctionDoc&&<div style={{marginTop:6,fontSize:11,color:"#888",textAlign:"center"}}>Downloads {docs.length} files — one Sanction Letter, one DAF, and one ISR per member.</div>}
+    </div>);
+  const editorFor=d=>(<EditablePreview key={d.key} html={d.body} edited={d.edited} stale={d.stale} canKeep={d.canKeep}
+    onEdit={h=>setEdits(e=>({...e,[d.key]:{html:h,base:e[d.key]?e[d.key].base:d.base}}))}
+    onReset={()=>setEdits(e=>{const n={...e};delete n[d.key];return n;})}
+    onKeep={()=>setEdits(e=>({...e,[d.key]:{...e[d.key],base:d.base}}))}/>);
+  const C="#8B1A1A";
+  const FLD={border:"1px solid #D0C8C8",borderRadius:6,padding:"6px 9px",fontSize:12,width:"100%",boxSizing:"border-box"};
+  const LBL={fontSize:10,fontWeight:600,color:"#888",textTransform:"uppercase",display:"block",marginBottom:3};
+
+  return(
+    <div style={{fontFamily:"system-ui,-apple-system,sans-serif",background:"#F5F2EF",minHeight:"100vh"}}>
+      {showSettings&&<SettingsModal settings={settings} onSave={saveAndClose} onClose={()=>setShowSettings(false)} isFirst={!loadSettings()} roster={roster} onRoster={saveRoster}/>}
+
+      {/* Header */}
+      <div style={{background:C,color:"#fff",padding:"11px 20px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div>
+          <div style={{fontWeight:600,fontSize:15}}>Delta Sigma Theta Sorority, Inc. — Southern Region</div>
+          <div style={{fontSize:11,opacity:.8,marginTop:1}}>Disciplinary Action Letter Generator</div>
+        </div>
+        <div style={{display:"flex",gap:8,alignItems:"center"}}>
+          {linked?(db?<span key="who" style={{fontSize:11,opacity:.9}}>{db.user.name} · {db.user.role} · {db.user.all?"All states":db.user.states.join(", ")} <button onClick={()=>window.DST.signOut()} style={{background:"none",border:"none",color:"#fff",textDecoration:"underline",fontSize:11,cursor:"pointer"}}>Sign out</button></span>:<span key="signin" ref={signRef}></span>):<span style={{background:"#F5A623",fontSize:11,padding:"3px 9px",borderRadius:10}}>Not connected — documents are not being logged</span>}
+          {daysSince>90&&<span style={{background:"#F5A623",color:"#fff",fontSize:11,padding:"3px 9px",borderRadius:10}}>Officers unverified ({daysSince}d)</span>}
+          <button onClick={()=>setShowSettings(true)} style={{background:"rgba(255,255,255,.15)",color:"#fff",border:"1px solid rgba(255,255,255,.35)",borderRadius:6,padding:"5px 12px",fontSize:12,cursor:"pointer"}}>⚙ Settings</button>
+          <button onClick={startNew} style={{background:"rgba(255,255,255,.15)",color:"#fff",border:"1px solid rgba(255,255,255,.35)",borderRadius:6,padding:"5px 12px",fontSize:12,cursor:"pointer"}}>+ Start New Letter</button>
+        </div>
+      </div>
+
+      <div style={{display:"flex",height:"calc(100vh - 50px)"}}>
+
+        {/* ── LEFT FORM ── */}
+        <div style={{width:"46%",overflowY:"auto",padding:"14px 14px 40px",borderRight:"1px solid #E8E0E0"}}>
+
+          {/* Session banner */}
+          <SessionBanner session={session} onUpload={handleReportUpload} onRemove={()=>{if(session.reportData.generalSummary&&form.generalSummary===session.reportData.generalSummary)upd({generalSummary:"",universityAction:emptyForm().universityAction,investigationBegan:"",investigationEnded:"",cdLetterDate:""});setSession(noReport);}} docType={form.docType}/>
+
+          {dbErr&&<div style={{margin:"0 0 10px",padding:"8px 12px",background:"#FDE8E8",border:"1px solid #C00",borderRadius:8,fontSize:12,color:"#9B1C1C"}}>{dbErr}</div>}
+          {db&&!db.user.can.prepare&&<div data-t="viewonly" style={{margin:"0 0 10px",padding:"8px 12px",background:"#FFF8E0",border:"1px solid #E8C84B",borderRadius:8,fontSize:12,color:"#7A5E00"}}><strong>View only.</strong> Your role ({db.user.role}) can see cases in the Dashboard but can't start cases or prepare letters.</div>}
+          {usingSamples&&<div style={{margin:"0 0 10px",padding:"8px 12px",background:"#FFF8E0",border:"1px solid #E8C84B",borderRadius:8,fontSize:12,color:"#7A5E00"}}><strong>Sample names are showing in search.</strong> Upload your roster in Settings to replace them.</div>}
+
+          {/* Doc + Subject type */}
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              <div>
+                <label style={LBL}>Document Type</label>
+                <select style={{...FLD,fontSize:13}} value={form.docType} onChange={e=>{const to=e.target.value;setActiveKind(0);setNotice(null);upd({docType:to,selectedViolations:[],activeBatch:0});if(to!=="allegations"&&form.createdCaseId&&db&&!form.memberName)pickCase(form.createdCaseId);}}>
+                  <option value="allegations">Allegation Report</option>
+                  <option value="member_cnd">C&D Letter</option>
+                  <option value="cnd_lift">C&D Lift Letter</option>
+                  <option value="sanction">Sanction Letter</option>
+                  <option value="probation">Probation Letter</option>
+                </select>
+              </div>
+              <div>
+                <label style={LBL}>Subject Type</label>
+                <select style={{...FLD,fontSize:13}} value={form.subjectType} onChange={e=>upd({subjectType:e.target.value,selectedViolations:[]})}>
+                  <option value="member">Member / Soror</option>
+                  <option value="chapter">Chapter</option>
+                  <option value="applicant">Applicant / Candidate / Pyramid</option>
+                </select>
+              </div>
+            </div>
+            {isSanctionDoc&&<div style={{marginTop:8,padding:"5px 10px",background:"#FDF0F0",borderRadius:6,fontSize:11,color:C}}>Sanction will generate 3 files: Sanction Letter + DAF + ISR for each member.</div>}
+            {isAllegationsDoc&&<div style={{marginTop:8,padding:"5px 10px",background:"#FDF0F0",borderRadius:6,fontSize:11,color:C}}>Fill in the form below. This generates the formal Allegations Report sent to organizational leadership and the investigation team.</div>}
+          </div>
+
+          {/* Case link */}
+          {linked&&db&&!isAllegationsDoc&&(
+          <div style={{background:"#fff",border:"1px solid "+(form.caseId?"#E8E0E0":"#8B1A1A"),borderRadius:10,padding:12,marginBottom:10}}>
+            <label style={LBL}>Case ID *</label>
+            <select data-t="case" style={{...FLD,fontSize:13}} value={form.caseId} onChange={e=>pickCase(e.target.value)}>
+              <option value="">— Select the case —</option>
+              {[...db.cases].reverse().map(c=><option key={c.case_id} value={c.case_id}>{c.case_id} · {c.chapter_name||c.subject_type} · {c.state} · {c.status}</option>)}
+            </select>
+            <div style={{fontSize:11,color:"#888",marginTop:5}}>{db.cases.length?"":"No cases yet. "}Not listed? Generate the Allegations Report first; that opens the case.</div>
+            {isSanctionDoc&&priorCnd.length>0&&<div style={{marginTop:8,padding:8,background:"#F0F4FF",border:"1px solid #C0D0F0",borderRadius:6,fontSize:12}}><strong>C&D violations — for reference only</strong>{priorCnd.map(d=><div key={d.doc_id}>{d.subject_name}: {d.violations||"none recorded"}</div>)}</div>}
+          </div>)}
+
+          {/* Allegations form — shown instead of standard left panel when docType is allegations */}
+          {isAllegationsDoc&&(
+            <AllegationsForm form={form} upd={upd} settings={settings} allChapters={allChapters} states={myStates}/>
+          )}
+
+          {/* Standard form sections — hidden when allegations doc selected (AllegationsForm handles its own state/region) */}
+          {!isAllegationsDoc&&<div>
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <label style={LBL}>State within Southern Region</label>
+            <select style={{...FLD,fontSize:13}} value={form.stateName} disabled={!!form.caseId} onChange={e=>{upd({stateName:e.target.value,...clearPeople});setEdits({});setRationale({});}}>
+              <option value="">— Select a state —</option>
+              {myStates.map(s=><option key={s} value={s}>{s}</option>)}
+            </select>
+            {form.stateName&&settings.coords[form.stateName]?.name&&(
+              <div style={{marginTop:6,padding:"5px 10px",background:"#FDF0F0",borderRadius:6,fontSize:11,color:C}}>
+                <strong>Coordinator:</strong> {settings.coords[form.stateName].name}
+              </div>
+            )}
+          </div>
+
+          {/* Member */}
+          {form.stateName&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <label style={{...LBL,fontSize:11,marginBottom:6}}>{form.subjectType==="chapter"?"Chapter President (letter recipient)":"Member"}</label>
+            <input style={{...FLD,fontSize:13,marginBottom:4}} placeholder="Search by name or member number…" value={form.memberSearch} onChange={e=>searchMembers(e.target.value)}/>
+            {form.searchResults.length>0&&(
+              <div style={{border:"1px solid #D0C8C8",borderRadius:6,marginBottom:8,overflow:"hidden"}}>
+                {form.searchResults.map((m,i)=>(
+                  <div key={m.num+i} onClick={()=>selectMember(m)} style={{padding:"7px 12px",cursor:"pointer",borderBottom:"0.5px solid #EEE",fontSize:13,display:"flex",justifyContent:"space-between",background:"#fff"}}
+                    onMouseEnter={e=>e.currentTarget.style.background="#FDF0F0"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+                    <span><strong>{m.name}</strong>{m.num&&<span style={{color:"#888",fontSize:11,marginLeft:6}}>#{m.num}</span>}</span>
+                    <span style={{fontSize:11,color:"#888"}}>{m.chapter.name}</span>
+                  </div>
+                ))}
+                <div style={{padding:"5px 12px",fontSize:11,color:"#999",background:"#FAF8F8"}}>Not listed? Fill in the fields below directly.</div>
+              </div>
+            )}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              {[["memberName","Full Name *",2],["memberNum","Member # (if known)",1],["memberEmail","Email",1],["memberAddr1","Address",2],["memberCity","City",1],["memberSt","State",1],["memberZip","Zip",1]].map(([k,lbl,span])=>(
+                <div key={k} style={{gridColumn:`span ${span}`}}><label style={LBL}>{lbl}</label><input style={FLD} value={form[k]||""} onChange={e=>upd({[k]:e.target.value})}/></div>
+              ))}
+            </div>
+            {isSanctionDoc&&(
+              <div style={{marginTop:10}}>
+                <label style={LBL}>College/University Address</label>
+                <label style={{display:"flex",alignItems:"center",gap:8,marginBottom:6,fontSize:12,cursor:"pointer"}}>
+                  <input type="checkbox" checked={form.sameAddress} onChange={e=>upd({sameAddress:e.target.checked})} style={{accentColor:C}}/>
+                  Same as address above
+                </label>
+                {!form.sameAddress&&(
+                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                    {[["memberSchoolAddr1","School Address",2],["memberSchoolCity","City",1],["memberSchoolSt","State",1],["memberSchoolZip","Zip",1]].map(([k,lbl,span])=>(
+                      <div key={k} style={{gridColumn:`span ${span}`}}><label style={LBL}>{lbl}</label><input style={FLD} value={form[k]||""} onChange={e=>upd({[k]:e.target.value})}/></div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          )}
+
+          {/* Chapter */}
+          {form.stateName&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+              <label style={{...LBL,fontSize:11,marginBottom:0}}>Chapter</label>
+              {form.subjectType!=="chapter"&&<label style={{fontSize:12,cursor:"pointer"}}><input type="checkbox" checked={form.noChapter} onChange={e=>upd(e.target.checked?{noChapter:true,chapterName:"",chapterNum:"",chapterAddr:"",chapterEmail:""}:{noChapter:false})} style={{accentColor:C}}/> No chapter affiliation</label>}
+            </div>
+            {!form.noChapter&&<>
+            <input style={{...FLD,fontSize:13,marginBottom:4}} placeholder="Search chapters, or type the details below…" value={form.chapterSearch} onChange={e=>upd({chapterSearch:e.target.value})}/>
+            {chapterHits.map((ch,i)=><div key={i} onClick={()=>selectChapter(ch)} style={{padding:"6px 12px",cursor:"pointer",border:"1px solid #EEE",fontSize:12,background:"#FDF8F8"}}><strong>{ch.name}</strong> {ch.num&&"#"+ch.num} <span style={{color:"#888"}}>{ch.state}</span></div>)}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:4}}>
+              {[["chapterName","Chapter Name *",1],["chapterNum","Chapter Number",1],["chapterAddr","Chapter Address",2],["chapterEmail","Chapter Email",2]].map(([k,lbl,span])=>(
+                <div key={k} style={{gridColumn:`span ${span}`}}><label style={LBL}>{lbl}</label><input style={FLD} value={form[k]||""} onChange={e=>upd({[k]:e.target.value})}/></div>
+              ))}
+            </div></>}
+          </div>
+          )}
+
+          {/* Dates */}
+          {form.stateName&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            {isLiftDoc?(
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+                <div><label style={LBL}>Letter Date</label><input type="date" style={FLD} value={form.letterDate} onChange={e=>upd({letterDate:e.target.value})}/></div>
+                <div><label style={LBL}>Lift Effective Date</label><input type="date" style={FLD} value={form.liftDate} onChange={e=>upd({liftDate:e.target.value})}/></div>
+              </div>
+            ):isProbationDoc?(
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+                <div><label style={LBL}>Letter Date</label><input type="date" style={FLD} value={form.letterDate} onChange={e=>upd({letterDate:e.target.value})}/></div>
+                <div><label style={LBL}>Probation End Date</label><input type="date" style={FLD} value={form.probationEndDate} onChange={e=>upd({probationEndDate:e.target.value})}/></div>
+              </div>
+            ):isSanctionDoc?(
+              <div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
+                  <div><label style={LBL}>Letter Date</label><input type="date" style={FLD} value={form.letterDate} onChange={e=>upd({letterDate:e.target.value})}/></div>
+                  <div><label style={LBL}>C&D Letter Date (when actions explained)</label><input type="date" style={FLD} value={form.cdLetterDate} onChange={e=>upd({cdLetterDate:e.target.value})}/></div>
+                </div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+                  <div><label style={LBL}>Investigation Began</label><input type="date" style={FLD} value={form.investigationBegan} onChange={e=>upd({investigationBegan:e.target.value})}/></div>
+                  <div><label style={LBL}>Investigation Ended</label><input type="date" style={FLD} value={form.investigationEnded} onChange={e=>upd({investigationEnded:e.target.value})}/></div>
+                  <div><label style={LBL}>Actions Explained?</label>
+                    <select style={FLD} value={form.actionsExplained} onChange={e=>upd({actionsExplained:e.target.value})}>
+                      <option value="yes">Yes</option><option value="no">No</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            ):(
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+                <div><label style={LBL}>Letter Date</label><input type="date" style={FLD} value={form.letterDate} onChange={e=>upd({letterDate:e.target.value})}/></div>
+                <div><label style={LBL}>C&D Effective Date</label><input type="date" style={FLD} value={form.cdDate} onChange={e=>upd({cdDate:e.target.value})}/></div>
+                <div><label style={LBL}>CoC Version</label>
+                  <select style={FLD} value={form.cocVersion} onChange={e=>upd({cocVersion:e.target.value})}>
+                    <option value="August 2025">August 2025</option><option value="Rev 2021">Rev 2021</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+          )}
+
+          {/* Violations */}
+          {form.stateName&&needsViolations&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+              <label style={{...LBL,marginBottom:0}}>Violations — {form.subjectType==="member"?"Member/Soror":form.subjectType==="chapter"?"Chapter":"Applicant/Candidate/Pyramid"}</label>
+              {form.selectedViolations.length>0&&<span style={{background:C,color:"#fff",borderRadius:10,fontSize:11,padding:"1px 8px",fontWeight:600}}>{form.selectedViolations.length} selected</span>}
+            </div>
+            <ViolationSelector form={form} subjectType={form.subjectType} selected={form.selectedViolations}
+              onChange={v=>upd({selectedViolations:v})} vioSearch={form.vioSearch} onSearchChange={v=>upd({vioSearch:v})}/>
+            {form.subjectType==="chapter"&&form.selectedViolations.includes("5C")&&(
+              <div style={{marginTop:8}}><label style={LBL}>{TIERS["5C"].label}</label>
+                <select data-t="tier" style={FLD} value={form.tier5C} onChange={e=>upd({tier5C:e.target.value})}>
+                  <option value="">— Choose —</option>{Object.entries(TIERS["5C"].ch).map(([k,[l]])=><option key={k} value={k}>{l}</option>)}
+                </select></div>)}
+          </div>
+          )}
+
+          {/* Sanction-specific fields */}
+          {form.stateName&&isSanctionDoc&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <label style={{...LBL,fontSize:11,marginBottom:8}}>Recommendation</label>
+
+            {/* Fine */}
+            <div style={{marginBottom:12,padding:10,background:"#FDF0F0",border:"1px solid #E8D8D8",borderRadius:8}}>
+              <div style={{fontSize:12,fontWeight:600,color:C,marginBottom:4}}>
+                Largest Fine: {autoFine.display||"—"} {autoFine.code&&`(${autoFine.code})`}
+              </div>
+              <label style={LBL}>Override fine amount (leave blank to use auto-calculated)</label>
+              <input style={FLD} placeholder={autoFine.display||"$0"} value={form.fineOverride} onChange={e=>upd({fineOverride:e.target.value})}/>
+            </div>
+
+            {/* Sanction type */}
+            <label style={LBL}>Sanction Type</label>
+            <div style={{marginBottom:10}}>
+              {[["probation","Probation / Rehabilitation"],["suspension","Suspension / Rehabilitation"],["expulsion","Expulsion"],["other","Other"]].map(([v,lbl])=>(
+                <label key={v} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6,fontSize:13,cursor:"pointer"}}>
+                  <input type="radio" name="sanctionType" value={v} checked={form.sanctionType===v} onChange={()=>upd({sanctionType:v})} style={{accentColor:C}}/>
+                  {lbl}
+                </label>
+              ))}
+              {form.sanctionType==="other"&&<input style={{...FLD,marginTop:4}} placeholder="Describe other sanction…" value={form.sanctionOther} onChange={e=>upd({sanctionOther:e.target.value})}/>}
+            </div>
+
+            {/* Rehab + Paraphernalia */}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
+              <div>
+                <label style={LBL}>Rehabilitation Plan Included?</label>
+                <select style={FLD} value={form.rehabPlan} onChange={e=>upd({rehabPlan:e.target.value})}>
+                  <option value="yes">Yes</option><option value="no">No</option>
+                </select>
+              </div>
+              <div>
+                <label style={LBL}>Delta Paraphernalia During Rehab</label>
+                <select style={FLD} value={form.paraphernalia} onChange={e=>upd({paraphernalia:e.target.value})}>
+                  <option value="shall_not">Shall not be worn</option>
+                  <option value="may">May be worn</option>
+                </select>
+              </div>
+            </div>
+
+            {/* General Summary */}
+            <label style={LBL}>General Summary <span style={{color:"#C00",fontWeight:400}}>(required for DAF/ISR)</span></label>
+            <textarea rows={5} style={{...FLD,resize:"vertical",lineHeight:1.5,fontSize:12}} value={form.generalSummary} onChange={e=>upd({generalSummary:e.target.value})} placeholder="Summary of incident and investigation findings (3–5 paragraphs). If investigation report is uploaded, this will be pre-filled."/>
+
+            {/* University Action */}
+            <label style={{...LBL,marginTop:10}}>University Action</label>
+            <textarea rows={3} style={{...FLD,resize:"vertical",lineHeight:1.5,fontSize:12}} value={form.universityAction} onChange={e=>upd({universityAction:e.target.value})} placeholder="Describe university action, or leave as default if none."/>
+
+            {/* Incidents for ISR */}
+            <label style={{...LBL,marginTop:10}}>Incident Name(s) for ISR</label>
+            {form.incidents.map((inc,idx)=>(
+              <div key={idx} style={{display:"flex",gap:8,marginBottom:6}}>
+                <input style={{...FLD,flex:1}} placeholder={`e.g., Fighting Incident`} value={inc.name} onChange={e=>{const ni=[...form.incidents];ni[idx]={...ni[idx],name:e.target.value};upd({incidents:ni});}}/>
+                {form.incidents.length>1&&<button onClick={()=>upd({incidents:form.incidents.filter((_,i)=>i!==idx)})} style={{background:"none",border:"none",color:"#C00",cursor:"pointer",fontSize:16}}>×</button>}
+              </div>
+            ))}
+            <button onClick={()=>upd({incidents:[...form.incidents,{name:"",members:[]}]})} style={{background:"none",border:"1px dashed #D0C8C8",borderRadius:6,padding:"4px 12px",fontSize:11,cursor:"pointer",color:"#666"}}>+ Add Incident</button>
+
+            {/* Others investigated */}
+            <label style={{...LBL,marginTop:12}}>Others investigated, not in this batch (listed on the ISR)</label>
+            {form.otherInvestigated.map((p,i)=><div key={i} style={{fontSize:12,padding:"4px 8px",background:"#F9F5F5",borderRadius:6,marginBottom:4}}>{[p.name,p.num,p.email].filter(Boolean).join(", ")} <button onClick={()=>upd({otherInvestigated:form.otherInvestigated.filter((_,j)=>j!==i)})} style={{background:"none",border:"none",color:"#C00",cursor:"pointer"}}>×</button></div>)}
+            <div style={{display:"grid",gridTemplateColumns:"2fr 1fr 2fr auto",gap:6}}>
+              {[["oi_name","Name"],["oi_num","Member #"],["oi_email","Email"]].map(([k,l])=><input key={k} style={FLD} placeholder={l} value={form[k]} onChange={e=>upd({[k]:e.target.value})}/>)}
+              <button onClick={()=>{if(form.oi_name.trim())upd({otherInvestigated:[...form.otherInvestigated,{uid:"o"+nextUid.current++,name:form.oi_name.trim(),num:form.oi_num,email:form.oi_email}],oi_name:"",oi_num:"",oi_email:""});}} style={{background:"#fff",border:"1px solid #ddd",borderRadius:6,fontSize:12,cursor:"pointer",padding:"0 12px"}}>Add</button>
+            </div>
+          </div>
+          )}
+
+          {/* Rationale panel (sanction only) */}
+          {form.stateName&&isSanctionDoc&&form.selectedViolations.length>0&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <label style={{...LBL,fontSize:11,marginBottom:8}}>Rationale per Violation <span style={{fontWeight:400,color:"#888",textTransform:"none"}}>(for {tabs[form.activeBatch]?.label||"current member"})</span></label>
+            <RationalePanel form={form} tables={session.reportData.tables}
+              selectedViolations={form.selectedViolations}
+              subjectType={form.subjectType}
+              rationale={rationale[tabs[form.activeBatch]?.key]||{}}
+              onChange={r=>setRationale(all=>({...all,[tabs[form.activeBatch].key]:r}))}
+              reportText={session.reportData.rawText}
+              memberName={allMembers[form.activeBatch]?.name||form.memberName}
+            />
+          </div>
+          )}
+
+          {/* Advisor */}
+          {form.stateName&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <label style={{...LBL,fontSize:11,marginBottom:6}}>Primary Advisor — CC block</label>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              <div><label style={LBL}>Name</label><input style={FLD} value={form.advisorName} onChange={e=>upd({advisorName:e.target.value})}/></div>
+              <div><label style={LBL}>Email</label><input style={FLD} value={form.advisorEmail} onChange={e=>upd({advisorEmail:e.target.value})}/></div>
+            </div>
+          </div>
+          )}
+
+          {/* Batch */}
+          {form.stateName&&(
+          <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+              <label style={{...LBL,fontSize:11,marginBottom:0}}>Batch — Same Violations</label>
+              {form.batchMembers.length>0&&<span style={{fontSize:11,color:"#888"}}>{form.batchMembers.length} additional</span>}
+            </div>
+            {!form.memberName&&<div style={{fontSize:12,color:"#aaa",marginBottom:6,padding:"5px 8px",background:"#F9F9F9",borderRadius:6}}>Fill in primary member above first.</div>}
+            {form.batchMembers.map((m,i)=>(
+              <div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"5px 10px",background:"#F9F5F5",borderRadius:6,marginBottom:4,fontSize:12}}>
+                <span><strong>{m.name}</strong>{m.num&&<span style={{color:"#888",marginLeft:6}}>#{m.num}</span>}</span>
+                <button onClick={()=>removeBatchMember(i)} style={{background:"none",border:"none",color:"#C00",cursor:"pointer",fontSize:16}}>×</button>
+              </div>
+            ))}
+            <input style={{...FLD,marginTop:4,fontSize:12}} placeholder="Search to add another member with same violations…" value={form.batchSearch} onChange={e=>searchMembers(e.target.value,true)}/>
+            {form.batchSearchResults.length>0&&(
+              <div style={{border:"1px solid #D0C8C8",borderRadius:6,marginTop:4,overflow:"hidden"}}>
+                {form.batchSearchResults.map((m,i)=>(
+                  <div key={m.num+i} onClick={()=>addBatchMember(m)} style={{padding:"6px 12px",cursor:"pointer",borderBottom:"0.5px solid #EEE",fontSize:12,display:"flex",justifyContent:"space-between",background:"#fff"}}
+                    onMouseEnter={e=>e.currentTarget.style.background="#FDF0F0"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+                    <span><strong>{m.name}</strong>{m.num&&<span style={{color:"#888",marginLeft:6}}>#{m.num}</span>}</span>
+                    <span style={{color:C,fontSize:11,fontWeight:500}}>+ Add</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button onClick={()=>upd({showBatchManual:!form.showBatchManual,batchSearch:"",batchSearchResults:[]})} style={{background:"none",border:"1px dashed #D0C8C8",borderRadius:6,padding:"5px 12px",fontSize:11,cursor:"pointer",color:"#666",width:"100%",marginTop:6,textAlign:"left"}}>
+              {form.showBatchManual?"▲ Hide":"+ Add member not in roster (enter manually)"}
+            </button>
+            {form.showBatchManual&&(
+              <div style={{marginTop:8,padding:10,background:"#F9F5F5",borderRadius:8,border:"0.5px solid #E8E0E0"}}>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
+                  {[["bm_name","Full Name *",2],["bm_num","Member # (if known)",1],["bm_email","Email",1],["bm_addr1","Address",2],["bm_city","City",1],["bm_st","State",1],["bm_zip","Zip",1]].map(([k,lbl,span])=>(
+                    <div key={k} style={{gridColumn:`span ${span}`}}><label style={LBL}>{lbl}</label><input style={FLD} value={form[k]||""} onChange={e=>upd({[k]:e.target.value})}/></div>
+                  ))}
+                </div>
+                <button onClick={addManualBatchMember} style={{background:form.bm_name?"#8B1A1A":"#ccc",color:"#fff",border:"none",borderRadius:6,padding:"6px 16px",fontSize:12,cursor:form.bm_name?"pointer":"not-allowed",fontWeight:500}}>Add to Batch</button>
+              </div>
+            )}
+          </div>
+          )}
+          </div>}
+        </div>
+
+        {/* ── RIGHT PREVIEW ── */}
+        <div style={{width:"54%",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+          {!isAllegationsDoc&&form.stateName&&form.memberName&&(
+            <div style={{borderBottom:"1px solid #E8E0E0",background:"#fff",display:"flex",alignItems:"center",overflowX:"auto",flexShrink:0}}>
+              {tabs.map((t,i)=>(
+                <div key={t.key} onClick={()=>upd({activeBatch:i})} style={{padding:"10px 16px",fontSize:12,fontWeight:form.activeBatch===i?600:400,cursor:"pointer",color:form.activeBatch===i?C:"#555",borderBottom:form.activeBatch===i?`2px solid ${C}`:"2px solid transparent",whiteSpace:"nowrap",userSelect:"none"}}>
+                  {t.label}
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{flex:1,overflowY:"auto",padding:14}}>
+            {isAllegationsDoc?(<>{editorFor(docs[0])}{checks}</>
+            ):!form.stateName?(
+              <div style={{padding:"40px 20px",textAlign:"center",color:"#aaa"}}>
+                <div style={{fontSize:32,marginBottom:12}}>📄</div>
+                <div style={{fontSize:14,color:"#888",marginBottom:6}}>Letter preview will appear here</div>
+                <div style={{fontSize:12}}>Select a state and fill in the form to get started</div>
+              </div>
+            ):(
+              <>
+                {kinds.length>1&&<div style={{display:"flex",gap:6,marginBottom:10}}>{kinds.map((k,i)=><button key={k} onClick={()=>setActiveKind(i)} style={{padding:"5px 14px",fontSize:12,borderRadius:6,cursor:"pointer",border:"1px solid "+C,background:i===kindIdx?C:"#fff",color:i===kindIdx?"#fff":C}}>{DOCS[k].label}</button>)}</div>}
+                {shown&&editorFor(shown)}
+                {checks}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+
+</script>
+<script>
+window.onerror = function(msg, src, line, col, err) {
+  document.getElementById('loading').style.display='none';
+  document.getElementById('root').innerHTML =
+    '<div style="font-family:system-ui;color:#8B1A1A;padding:24px;max-width:600px;margin:40px auto;background:#fff;border-radius:10px;border:1px solid #E8E0E0">' +
+    '<h2 style="margin-bottom:8px">Startup error</h2>' +
+    '<p style="font-size:13px;color:#555;margin-bottom:8px">Open browser DevTools (F12) &rarr; Console for details.</p>' +
+    '<pre style="font-size:11px;background:#f5f5f5;padding:12px;border-radius:6px;overflow:auto;white-space:pre-wrap">' +
+    (msg||"Unknown") + "\n" + (err&&err.stack?err.stack:"") + "</pre></div>";
+};
+</script>
+</body>
+</html>

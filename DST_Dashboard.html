@@ -4,6 +4,45 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DST Southern Region — Disciplinary Case Dashboard</title>
+<script>
+// ===== PASTE YOUR TWO VALUES BETWEEN THE QUOTES =====
+window.DST_CONFIG = {
+  API_URL:   'https://script.google.com/macros/s/AKfycbwo0tDF8SnIz5bgbhuunMKbMVs7tE4VL4hFoYBmYrpA1SbxuRiFprZXuOGEvAuWFD8v/exec',   // from Apps Script > Deploy. Starts https://script.google.com/ and ends /exec
+  CLIENT_ID: '840458562097-tutc4q1tbqenmrjildvedrljl9dn6ts5.apps.googleusercontent.com'    // from Google Cloud > Credentials. Ends .apps.googleusercontent.com
+};
+// ===== NOTHING BELOW NEEDS EDITING =====
+// Neither value is a password. Who can see what is decided by the USERS tab of the private Sheet.
+(function () {
+  var C = window.DST_CONFIG, KEY = 'dst_id_token', token = null, subs = [], ready = null;
+  var D = window.DST = { configured: /^https:\/\/script\.google\.com\/.+\/exec$/.test(C.API_URL) && /\.apps\.googleusercontent\.com$/.test(C.CLIENT_ID) };
+  function exp(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000; } catch (e) { return 0; } }
+  function set(t) { token = t; try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch (e) {} subs.forEach(function (f) { f(!!t); }); }
+  try { token = sessionStorage.getItem(KEY); } catch (e) {}
+  D.signedIn = function () { return !!token && exp(token) > Date.now() + 30000; };
+  D.onChange = function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; };
+  D.signOut = function () { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); set(null); };
+  function gis() {
+    return ready || (ready = new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client';
+      s.onload = function () { google.accounts.id.initialize({ client_id: C.CLIENT_ID, auto_select: true, callback: function (r) { set(r.credential); } }); ok(); };
+      s.onerror = function () { ready = null; no(new Error('Could not reach Google sign-in. Check your connection.')); };
+      document.head.appendChild(s);
+    }));
+  }
+  D.button = function (el) { return gis().then(function () { el.innerHTML = ''; google.accounts.id.renderButton(el, { theme: 'outline', size: 'medium', text: 'signin_with' }); }); };
+  D.newId = function () { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(); };
+  D.call = async function (action, payload) {
+    function bad(code, msg) { var e = new Error(msg); e.code = code; return e; }
+    if (!D.signedIn()) { set(null); throw bad('AUTH', 'Please sign in again. Your work on this page is still here.'); }
+    var res, j;
+    try { res = await fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: token, action: action, payload: payload || {} }) }); j = await res.json(); }
+    catch (e) { throw bad('NETWORK', 'Could not reach the case database. Nothing was confirmed as saved. Check your connection and try again.'); }
+    if (!j.ok) { if (j.code === 'AUTH') set(null); throw bad(j.code, j.message); }
+    return j.data;
+  };
+})();
+
+</script>
 <style>
 /* ─── RESET & BASE ─────────────────────────────────────────────────────────── */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -206,12 +245,26 @@ code,
 .empty-state .icon{font-size:32px;margin-bottom:10px}
 .empty-state p{font-size:13px}
 
+/* ─── PEOPLE ─── */
+.people-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--border);font-size:12px}
+.people-table th{font-size:10px;color:#666;text-transform:uppercase;letter-spacing:.05em}
+.people-table th,.people-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
+.people-table tr.off td{color:#767676}
+.person-form{background:#fff;border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:10px}
+.person-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.person-form label.pf{display:block;font-size:11px;font-weight:600;color:#666}
+.person-form label.pf input,.person-form label.pf select{display:block;width:100%;margin-top:4px;border:1px solid var(--border);border-radius:6px;padding:7px 9px;font-size:13px;background:#fff}
+.person-form fieldset{border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-top:10px;font-size:12px}
+.person-form fieldset label{display:inline-block;margin:3px 14px 3px 0}
+.person-help{font-size:12px;color:#666;line-height:1.5;margin:8px 0}
+.person-err{font-size:12px;color:#9B1C1C;margin-top:8px}
+
 /* ─── TOAST ────────────────────────────────────────────────────────────────── */
 #toast{position:fixed;bottom:20px;right:20px;background:#333;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:999;pointer-events:none}
 #toast.show{opacity:1}
 
 @media print{
-  #header,#alert-strip,#left-panel,#right-panel,#charts-panel,#config-modal,#print-modal,#toast{display:none!important}
+  #header,#alert-strip,#stats-row,#main,#loading,#signin,#left-panel,#right-panel,#charts-panel,#config-modal,#print-modal,#toast{display:none!important}
   #print-output{display:block!important}
 }
 #print-output{display:none}
@@ -236,7 +289,8 @@ code,
     <span id="last-sync" style="font-size:11px;opacity:.6;display:none"></span>
     <button class="hdr-btn" onclick="openPrintModal()">⎙ Summary Report</button>
     <button class="hdr-btn" onclick="refreshData()">↺ Refresh</button>
-    <button class="hdr-btn" onclick="openAdminConfig()" title="Admin only">⚙</button>
+    <span id="who" style="font-size:11px;opacity:.85"></span>
+    <button class="hdr-btn" id="signout" style="display:none" onclick="DST.signOut()">Sign out</button>
   </div>
 </div>
 
@@ -267,8 +321,9 @@ code,
       <button class="tab-btn" onclick="switchTab('documents',this)">Documents</button>
       <button class="tab-btn" onclick="switchTab('flags',this)">Flags</button>
       <button class="tab-btn" onclick="switchTab('bystate',this)">By State</button>
+      <button class="tab-btn" id="tab-people" style="display:none" onclick="switchTab('people',this)">People</button>
     </div>
-    <div class="panel-toolbar">
+    <div class="panel-toolbar" id="case-toolbar">
       <input class="filter-input" id="search-input" placeholder="Search case ID, chapter, name…" oninput="applyFilters()">
       <select class="filter-select" id="filter-state" onchange="applyFilters()">
         <option value="">All States</option>
@@ -288,6 +343,7 @@ code,
         <option>Dismissed</option>
         <option>Referred to National</option>
       </select>
+      <label id="archived-wrap" style="display:none;font-size:12px"><input type="checkbox" id="show-archived" onchange="applyFilters()"> Show archived</label>
     </div>
     <div id="cases-list"></div>
   </div>
@@ -317,41 +373,12 @@ code,
 
 </div>
 
-<!-- CONFIG MODAL -->
-<div id="config-modal">
-  <div class="config-box">
-    <h2>Dashboard Configuration</h2>
-    <p>Enter your Google Sheets credentials to connect the dashboard to your case data. These are stored locally in your browser only.</p>
-    <div class="config-field">
-      <label>Google Sheet ID</label>
-      <input id="cfg-sheet-id" placeholder="1Q1dQ5ytckEy37RGx…" value="1Q1dQ5ytckEy37RGxrkHKV_poOS_-rrpKSiFefxdwcTo"/>
-    </div>
-    <div class="config-field">
-      <label>API Key</label>
-      <input id="cfg-api-key" placeholder="AIza…" type="password"/>
-    </div>
-    <div class="config-field">
-      <label>OAuth Client ID</label>
-      <input id="cfg-client-id" placeholder="840458562097-….apps.googleusercontent.com" type="password"/>
-    </div>
-    <div class="config-field">
-      <label>Your Name (for notes / audit log)</label>
-      <input id="cfg-user-name" placeholder="e.g. Jenn Smith"/>
-    </div>
-    <div class="config-field">
-      <label>Your Role</label>
-      <select id="cfg-user-role" style="width:100%;border:1px solid #E8E0E0;border-radius:6px;padding:7px 10px;font-size:13px">
-        <option value="RD">Regional Director</option>
-        <option value="Coordinator">State Coordinator</option>
-        <option value="Investigator">Investigation Lead</option>
-        <option value="Staff">Regional Staff</option>
-      </select>
-    </div>
-    <div class="config-note">⚠ Your API key and Client ID are stored only in this browser's localStorage and never transmitted anywhere except Google's servers. Do not share this file with credentials pre-filled.</div>
-    <div class="config-actions">
-      <button class="config-save" onclick="saveConfig()">Save & Connect</button>
-      <button class="config-cancel" onclick="closeConfig()">Cancel</button>
-    </div>
+<!-- SIGN IN -->
+<div id="signin" style="display:none;position:fixed;inset:0;background:#F5F2EF;z-index:300;align-items:center;justify-content:center">
+  <div class="config-box" style="text-align:center">
+    <h2>DST Southern Region</h2>
+    <p id="signin-msg">Sign in with the Google account your Admin approved.</p>
+    <div id="signin-btn" style="display:flex;justify-content:center;min-height:40px"></div>
   </div>
 </div>
 
@@ -390,38 +417,32 @@ code,
 <div id="toast"></div>
 
 <script>
-// ─── CONFIG ───────────────────────────────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════════════
-// ADMIN SETUP — replace the three placeholders below with your actual values
-// before uploading to GitHub. Do not share these values publicly.
-// ═══════════════════════════════════════════════════════════════════════════════
-const SHEET_ID   = '1Q1dQ5ytckEy37RGxrkHKV_poOS_-rrpKSiFefxdwcTo';
-const API_KEY    = 'AIzaSyDZZ1wsux1IZn1hwtmY7ZrNrUU_OoglpEg';
-const CLIENT_ID  = '840458562097-tutc4q1tbqenmrjildvedrljl9dn6ts5.apps.googleusercontent.com';
-// ═══════════════════════════════════════════════════════════════════════════════
-
-const CFG_KEY = 'dst_dashboard_cfg';
-let cfg = { sheetId: SHEET_ID, apiKey: API_KEY, clientId: CLIENT_ID };
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let me = null;
 let allCases = [];
 let allDocs = [];
-let allFlags = [];
+let archivedCases = [];   // Admin only; kept out of counts, alerts and reports
+let archivedDocs = [];
 let allNotes = [];
 let filteredCases = [];
 let selectedCaseId = null;
+let people = null;       // Admin only
+let editing = null;      // person being added or edited
 let currentTab = 'cases';
 let currentDetailTab = 'overview';
-let isSignedIn = false;
-let tokenClient = null;
-let accessToken = null;
-
-function loadCfg() {
-  try { cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch(e) { cfg = {}; }
-}
-function saveCfgToStorage() {
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-}
+let busy = false;
 
 // ─── UTILITIES ────────────────────────────────────────────────────────────────
+function todayISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+// Case text is shown as text, never run as page code.
+function clean(o) {
+  const r = {};
+  Object.keys(o).forEach(k => {
+    r[k] = /^(case_id|doc_id|note_id)$/.test(k) ? String(o[k]).replace(/[^\w.\-]/g, '')
+      : String(o[k]).replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  });
+  return r;
+}
 function fmtDate(iso) {
   if (!iso) return '—';
   const d = new Date(iso + (iso.includes('T') ? '' : 'T12:00:00'));
@@ -471,97 +492,86 @@ function statusBadge(status) {
   return '<span class="case-status-badge ' + cls + '">' + (status || '—') + '</span>';
 }
 
-// ─── GOOGLE SHEETS API ────────────────────────────────────────────────────────
-function initGoogleApi() {
-  // Load GIS
-  const gisScript = document.createElement('script');
-  gisScript.src = 'https://accounts.google.com/gsi/client';
-  gisScript.onload = () => initOAuth();
-  document.head.appendChild(gisScript);
-}
-
-function initOAuth() {
-  tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: cfg.clientId,
-    scope: 'https://www.googleapis.com/auth/spreadsheets',
-    callback: (resp) => {
-      if (resp.error) { toast('Auth error: ' + resp.error); return; }
-      accessToken = resp.access_token;
-      isSignedIn = true;
-      updateSheetStatus(true);
-      fetchAllData();
-    },
-  });
-  // Try silent token first, then fetch
-  fetchAllData();
-}
-
-async function sheetsGet(range) {
-  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + cfg.sheetId +
-    '/values/' + encodeURIComponent(range) + '?key=' + cfg.apiKey;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('Sheets read error ' + r.status);
-  const d = await r.json();
-  return d.values || [];
-}
-
-async function sheetsAppend(sheetName, values) {
-  if (!accessToken) { tokenClient.requestAccessToken(); return false; }
-  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + cfg.sheetId +
-    '/values/' + encodeURIComponent(sheetName + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS';
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ values: [values] })
-  });
-  return r.ok;
-}
-
-async function sheetsUpdate(range, values) {
-  if (!accessToken) { tokenClient.requestAccessToken(); return false; }
-  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + cfg.sheetId +
-    '/values/' + encodeURIComponent(range) + '?valueInputOption=USER_ENTERED';
-  const r = await fetch(url, {
-    method: 'PUT',
-    headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ values: [values] })
-  });
-  return r.ok;
-}
-
-function rowsToObjects(rows) {
-  if (!rows.length) return [];
-  const headers = rows[0];
-  return rows.slice(1).map((row, ri) => {
-    const obj = { _row: ri + 2 }; // 1-indexed, +1 for header row
-    headers.forEach((h, i) => { obj[h] = row[i] || ''; });
-    return obj;
-  });
-}
-
+// ─── CASE DATABASE ────────────────────────────────────────────────────────────
 async function fetchAllData() {
   try {
-    const [casesRaw, docsRaw, flagsRaw, notesRaw] = await Promise.all([
-      sheetsGet('CASES!A:W'),
-      sheetsGet('DOCUMENTS!A:P'),
-      sheetsGet('TIMELINE_FLAGS!A:H'),
-      sheetsGet('CASE_NOTES!A:F'),
-    ]);
-    allCases = rowsToObjects(casesRaw);
-    allDocs = rowsToObjects(docsRaw);
-    allFlags = rowsToObjects(flagsRaw);
-    allNotes = rowsToObjects(notesRaw);
+    const d = await DST.call('load');
+    me = d.user;
+    allCases = d.cases.map(clean); allDocs = d.documents.map(clean);
+    archivedCases = allCases.filter(isArchived); allCases = allCases.filter(c => !isArchived(c));
+    const away = new Set(archivedCases.map(c => c.case_id));
+    archivedDocs = allDocs.filter(x => away.has(x.case_id)); allDocs = allDocs.filter(x => !away.has(x.case_id));
+    allNotes = d.notes.map(clean);
     updateSheetStatus(true);
-    document.getElementById('last-sync').textContent = 'Last sync: ' + new Date().toLocaleTimeString();
-    document.getElementById('last-sync').style.display = 'inline';
+    document.getElementById('signin').style.display = 'none';
+    document.getElementById('signout').style.display = '';
+    document.getElementById('who').textContent = me.name + ' · ' + me.role + ' · ' + (me.all ? 'All states' : me.states.join(', '));
+    limitStateFilters(); showForRole();
+    const ls = document.getElementById('last-sync');
+    ls.textContent = 'Last sync: ' + new Date().toLocaleTimeString(); ls.style.display = 'inline';
     renderAll();
-  } catch(e) {
+    return true;
+  } catch (e) {
     updateSheetStatus(false);
-    toast('Could not read Sheet — check your API key and Sheet ID in Configure.');
-    renderAll();
+    if (e.code === 'AUTH' || e.code === 'DENIED') showSignIn(e.code === 'DENIED' ? e.message : '');
+    else if (!me) showSignIn(e.message);
+    else toast(e.message, 6000);
+    return false;
   } finally {
     document.getElementById('loading').style.display = 'none';
   }
+}
+
+function showSignIn(msg) {
+  me = null; people = null; editing = null; allCases = []; allDocs = []; archivedCases = []; archivedDocs = []; allNotes = []; selectedCaseId = null;
+  document.getElementById('detail-body').innerHTML = '';
+  document.getElementById('detail-content').classList.remove('visible');
+  document.getElementById('detail-empty').style.display = '';
+  document.getElementById('who').textContent = '';
+  document.getElementById('signout').style.display = 'none';
+  showForRole(); renderAll(); updateSheetStatus(false);
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('signin').style.display = 'flex';
+  document.getElementById('signin-msg').textContent = msg || 'Sign in with the Google account your Admin approved.';
+  DST.button(document.getElementById('signin-btn')).catch(e => { document.getElementById('signin-msg').textContent = e.message; });
+}
+
+function limitStateFilters() {
+  ['filter-state', 'print-state'].forEach(id => {
+    const el = document.getElementById(id);
+    [...el.options].forEach(o => { const v = o.value; if (v) { o.hidden = o.disabled = !me.states.includes(v); } });
+    el.options[0].textContent = me.all ? 'All States' : 'My States';
+  });
+}
+
+// Hides what this role can't use. The data service refuses it too.
+function may(what) { return !!(me && me.can && me.can[what]); }
+function showForRole() {
+  document.getElementById('tab-people').style.display = may('admin') ? '' : 'none';
+  document.getElementById('archived-wrap').style.display = may('admin') ? '' : 'none';
+  if (!may('admin')) {
+    document.getElementById('show-archived').checked = false;
+    if (currentTab === 'people') switchTab('cases', document.querySelector('.tab-btn'));
+  }
+}
+function isArchived(c) { return c.archived === 'TRUE'; }
+function canMarkSent(d) { return may('send') && !archivedDocs.includes(d); }
+function findCase(id) { return allCases.concat(archivedCases).find(c => c.case_id === id); }
+
+// Every change goes through here: save, then reload so the screen shows what was really saved.
+async function act(action, payload, done) {
+  if (busy) { toast('Still saving…'); return false; }
+  busy = true; document.body.style.cursor = 'progress';
+  try {
+    await DST.call(action, payload);
+    toast(done);
+    if (await fetchAllData() && selectedCaseId) selectCase(selectedCaseId);
+    return true;
+  } catch (e) {
+    toast(e.message, 6000);
+    if (e.code === 'DENIED') showSignIn(e.message);
+    return false;
+  } finally { busy = false; document.body.style.cursor = ''; }
 }
 
 function updateSheetStatus(ok) {
@@ -572,7 +582,7 @@ function updateSheetStatus(ok) {
 
 async function refreshData() {
   document.getElementById('last-sync').textContent = 'Refreshing…';
-  await fetchAllData();
+  if (await fetchAllData() && selectedCaseId && currentDetailTab !== 'notes') selectCase(selectedCaseId);
 }
 
 // ─── STATS ────────────────────────────────────────────────────────────────────
@@ -601,7 +611,6 @@ function computeStats() {
 
 // ─── ALERTS ───────────────────────────────────────────────────────────────────
 function computeAlerts() {
-  const activeFlags = allFlags.filter(f => f.flag_status === 'active' || f.flag_status === '');
   const strip = document.getElementById('alert-strip');
   const chips = document.getElementById('alert-chips');
 
@@ -678,6 +687,7 @@ function renderCaseRow(c) {
   return '<div class="' + rowClass + '" onclick="selectCase(\'' + c.case_id + '\')">' +
     '<div class="case-row-top">' +
     '<span class="case-id">' + (c.case_id || '—') + '</span>' +
+    (isArchived(c) ? '<span class="case-status-badge badge-dismissed">Archived</span> ' : '') +
     statusBadge(c.status) +
     '</div>' +
     '<div class="case-chapter">' + (c.chapter_name || '—') + '</div>' +
@@ -697,11 +707,12 @@ function applyFilters() {
   const state = document.getElementById('filter-state').value;
   const status = document.getElementById('filter-status').value;
 
-  filteredCases = allCases.filter(c => {
+  filteredCases = (document.getElementById('show-archived').checked ? allCases.concat(archivedCases) : allCases).filter(c => {
     if (state && c.state !== state) return false;
     if (status && c.status !== status) return false;
     if (q) {
-      const haystack = (c.case_id + c.chapter_name + c.allegations_summary + c.investigation_lead).toLowerCase();
+      const haystack = (c.case_id + c.chapter_name + c.allegations_summary + c.investigation_lead +
+        allDocs.filter(d => d.case_id === c.case_id).map(d => d.subject_name).join(' ')).toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;
@@ -755,7 +766,7 @@ function renderDocumentsTab() {
     '<div class="doc-subject">' + (d.subject_name||'—') + ' — <span class="mono">' + (d.case_id||'') + '</span></div>' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">' +
     '<span class="doc-date">' + fmtDate(d.generated_date) + ' · ' + (d.generated_by||'') + '</span>' +
-    (d.doc_status !== 'sent' ? '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '') +
+    (d.doc_status !== 'sent' ? !canMarkSent(d) ? '' : '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '') +
     '</div></div>'
   ).join('');
 }
@@ -807,7 +818,7 @@ function renderFlagsTab() {
 // ─── BY STATE TAB ─────────────────────────────────────────────────────────────
 function renderByStateTab() {
   const el = document.getElementById('cases-list');
-  const states = ['Mississippi','Alabama','Tennessee','Bahamas','Florida (North)','Florida (South)','Georgia (North)','Georgia (South)'];
+  const states = me ? me.states : [];
   const stateData = states.map(s => {
     const cases = allCases.filter(c => c.state === s);
     const open = cases.filter(c => !isClosed(c.status)).length;
@@ -858,7 +869,8 @@ function renderByStateTab() {
 
 // ─── TAB SWITCHING ────────────────────────────────────────────────────────────
 function switchTab(tab, btn) {
-  currentTab = tab;
+  currentTab = tab; editing = null;
+  document.getElementById('case-toolbar').style.display = tab === 'people' ? 'none' : '';
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   renderCurrentTab();
@@ -869,19 +881,20 @@ function renderCurrentTab() {
   else if (currentTab === 'documents') renderDocumentsTab();
   else if (currentTab === 'flags') renderFlagsTab();
   else if (currentTab === 'bystate') renderByStateTab();
+  else if (currentTab === 'people') openPeople();
 }
 
 // ─── CASE DETAIL ──────────────────────────────────────────────────────────────
 function selectCase(caseId) {
   selectedCaseId = caseId;
-  const c = allCases.find(x => x.case_id === caseId);
+  const c = findCase(caseId);
   if (!c) return;
   document.getElementById('detail-empty').style.display = 'none';
   const dc = document.getElementById('detail-content');
   dc.classList.add('visible');
   document.getElementById('d-case-id').textContent = c.case_id;
-  document.getElementById('d-case-title').textContent = c.chapter_name + (c.subject_type ? ' — ' + c.subject_type : '');
-  document.getElementById('d-status-badge').innerHTML = statusBadge(c.status);
+  document.getElementById('d-case-title').innerHTML = (c.chapter_name || 'No chapter') + (c.subject_type ? ' — ' + c.subject_type : '');
+  document.getElementById('d-status-badge').innerHTML = (isArchived(c) ? '<span class="case-status-badge badge-dismissed">Archived</span> ' : '') + statusBadge(c.status);
   renderDetailTab(currentDetailTab, c);
   // Highlight row
   document.querySelectorAll('.case-row').forEach(r => r.classList.remove('selected'));
@@ -893,7 +906,7 @@ function switchDetailTab(tab, btn) {
   currentDetailTab = tab;
   document.querySelectorAll('.detail-tab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  const c = allCases.find(x => x.case_id === selectedCaseId);
+  const c = findCase(selectedCaseId);
   if (c) renderDetailTab(tab, c);
 }
 
@@ -960,12 +973,12 @@ function renderTimeline(c) {
     '</div>';
 
   // Report received entry
-  if (!c.report_received_date && !isClosed(c.status)) {
+  if (may('send') && !isArchived(c) && !c.report_received_date && !isClosed(c.status)) {
     html += '<div class="detail-section">' +
       '<div class="detail-section-title">Log Report Receipt</div>' +
       '<div style="font-size:12px;color:#666;margin-bottom:6px">When the investigation report is received, log the date here. This starts the RD action window.</div>' +
       '<div class="report-date-wrap">' +
-      '<input type="date" id="report-date-input" max="' + new Date().toISOString().split('T')[0] + '"/>' +
+      '<input type="date" id="report-date-input" max="' + todayISO() + '"/>' +
       '<button class="report-date-btn" onclick="logReportReceived()">Log Receipt</button>' +
       '</div></div>';
   }
@@ -974,14 +987,15 @@ function renderTimeline(c) {
     '<div class="detail-section-title">NHQ Submission</div>' +
     (nhqDone()
       ? '<div style="font-size:12px;color:#2D6B3A;font-weight:600">✓ Submitted to National HQ</div>'
-      : '<button class="update-status-btn" onclick="markNhqSubmitted()">Mark as Submitted to NHQ</button>') +
+      : may('send') && !isArchived(c) ? '<button class="update-status-btn" onclick="markNhqSubmitted()">Mark as Submitted to NHQ</button>'
+      : '<div style="font-size:12px;color:#666">Not submitted yet</div>') +
     '</div>';
 
   return html;
 }
 
 function renderDocsDetail(c) {
-  const docs = allDocs.filter(d => d.case_id === c.case_id);
+  const docs = allDocs.concat(archivedDocs).filter(d => d.case_id === c.case_id);
   if (!docs.length) return '<div class="empty-state"><div class="icon">📄</div><p>No documents generated for this case yet.</p></div>';
   const sorted = docs.sort((a,b) => (b.generated_date||'').localeCompare(a.generated_date||''));
   return sorted.map(d =>
@@ -993,7 +1007,7 @@ function renderDocsDetail(c) {
     '<div class="doc-subject">' + (d.subject_name||'—') + '</div>' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">' +
     '<span class="doc-date">' + fmtDate(d.generated_date) + ' · ' + (d.generated_by||'') + '</span>' +
-    (d.doc_status !== 'sent' ? '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '<span style="font-size:11px;color:#2D6B3A;font-weight:600">✓ Sent ' + fmtDate(d.sent_date) + '</span>') +
+    (d.doc_status !== 'sent' ? !canMarkSent(d) ? '' : '<button class="mark-sent-btn" onclick="markDocSent(\'' + d.doc_id + '\',this)">Mark Sent</button>' : '<span style="font-size:11px;color:#2D6B3A;font-weight:600">✓ Sent ' + fmtDate(d.sent_date) + '</span>') +
     '</div></div>'
   ).join('');
 }
@@ -1009,37 +1023,40 @@ function renderNotesDetail(c) {
       ).join('')
     : '<div style="font-size:12px;color:#aaa;padding:8px 0">No notes yet.</div>';
 
+  if (!may('note') || isArchived(c)) return notesList;
   return notesList +
     '<div class="note-input-wrap">' +
     '<div style="font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Add Note</div>' +
     '<textarea id="new-note-text" rows="3" placeholder="Enter note…"></textarea>' +
     '<div class="note-controls">' +
-    '<select id="new-note-role">' +
-    '<option value="RD">Regional Director</option>' +
-    '<option value="Investigator">Investigator</option>' +
-    '<option value="Coordinator">Coordinator</option>' +
-    '<option value="Staff">Staff</option>' +
-    '</select>' +
+    '<span style="font-size:11px;color:#888">Saved as ' + clean({n: me ? me.name : ''}).n + '</span>' +
     '<button class="save-note-btn" onclick="saveNote(\'' + c.case_id + '\')">Save Note</button>' +
     '</div></div>';
 }
 
 function renderManage(c) {
   const closedTerminal = isClosed(c.status);
-  const needsReason = ['Dismissed','Referred to National'].includes;
+
+  const allowed = me && me.can ? me.can.statuses : [];
+  const options = allowed.includes(c.status) ? allowed : [c.status].concat(allowed);
+  let status;
+  if (isArchived(c)) status = '<div style="font-size:12px;color:#666">This case is archived. Only an Admin can see it.</div>';
+  else if (closedTerminal) status = '<div style="font-size:12px;color:#2D6B3A;font-weight:600;padding:8px;background:#EFF8EE;border-radius:6px">This case is closed at the regional level: <strong>' + c.status + '</strong></div>' +
+    (may('reopen') ? '<button class="update-status-btn" style="margin-top:8px;background:#666" onclick="reopenCase(\'' + c.case_id + '\')">Reopen Case</button>' : '');
+  else if (!allowed.length) status = '<div style="font-size:12px;color:#666">Status: <strong>' + c.status + '</strong>. Your role can\u2019t change it.</div>';
+  else status = '<select class="status-select" id="new-status-select" aria-label="New status">' +
+      options.map(s => '<option value="' + s + '"' + (s===c.status?' selected':'') + '>' + s + '</option>').join('') + '</select>' +
+    '<input class="terminal-reason-input" id="terminal-reason-input" placeholder="Reason (required for Dismissed / Referred)" style="display:none"/>' +
+    '<button class="update-status-btn" onclick="updateCaseStatus(\'' + c.case_id + '\')">Update Status</button>';
 
   return '<div class="detail-section">' +
-    '<div class="detail-section-title">Update Case Status</div>' +
-    (closedTerminal
-      ? '<div style="font-size:12px;color:#2D6B3A;font-weight:600;padding:8px;background:#EFF8EE;border-radius:6px">This case is closed at the regional level: <strong>' + c.status + '</strong></div>' +
-        '<button class="update-status-btn" style="margin-top:8px;background:#888" onclick="reopenCase(\'' + c.case_id + '\')">Reopen Case</button>'
-      : '<select class="status-select" id="new-status-select">' +
-        ['Allegation Received','C&D Issued','Under Investigation','Investigation Complete','Sanction Recommended','Passed to National','C&D Lifted','Dismissed','Referred to National']
-          .map(s => '<option value="' + s + '"' + (s===c.status?' selected':'') + '>' + s + '</option>').join('') +
-        '</select>' +
-        '<input class="terminal-reason-input" id="terminal-reason-input" placeholder="Reason (required for Dismissed / Referred)" style="display:none"/>' +
-        '<button class="update-status-btn" onclick="updateCaseStatus(\'' + c.case_id + '\')">Update Status</button>') +
-    '</div>' +
+    '<div class="detail-section-title">Update Case Status</div>' + status + '</div>' +
+    (!may('admin') ? '' : '<div class="detail-section"><div class="detail-section-title">Archive</div>' +
+      (isArchived(c)
+        ? '<button class="update-status-btn" onclick="archiveCase(\'' + c.case_id + '\',false)">Restore Case</button>'
+        : '<div class="person-help" style="margin-top:0">Archiving hides the case from everyone except Admins. Nothing is deleted, and you can restore it.' + (closedTerminal ? '' : ' <strong>This case is still open, so its deadlines will disappear from view.</strong>') + '</div>' +
+          '<input class="terminal-reason-input" id="archive-reason" aria-label="Reason for archiving" placeholder="Reason for archiving"/>' +
+          '<button class="update-status-btn" onclick="archiveCase(\'' + c.case_id + '\',true)">Archive Case</button>') + '</div>') +
     '<div class="detail-section">' +
     '<div class="detail-section-title">Case Metadata</div>' +
     dr('Opened', fmtDate(c.case_opened_date)) +
@@ -1051,144 +1068,31 @@ function renderManage(c) {
 }
 
 // ─── WRITE OPERATIONS ─────────────────────────────────────────────────────────
-function ensureAuth(callback) {
-  if (accessToken) { callback(); return; }
-  if (!tokenClient) { toast('Connecting to Google — please wait a moment and try again.'); return; }
-  tokenClient.requestAccessToken();
-  // callback will be triggered from initOAuth callback — for now just toast
-  toast('Sign in with Google to make changes.');
+function markDocSent(docId) { return act('markSent', { doc_id: docId }, 'Marked as sent.'); }
+function logReportReceived() {
+  const date = document.getElementById('report-date-input').value;
+  if (!date) { toast('Please select a date.'); return; }
+  return act('logReport', { case_id: selectedCaseId, date }, 'Report receipt logged.');
 }
-
-async function markDocSent(docId, btn) {
-  ensureAuth(async () => {
-    const doc = allDocs.find(d => d.doc_id === docId);
-    if (!doc) return;
-    const sentDate = new Date().toISOString().split('T')[0];
-    // Find the row in the sheet
-    const rowNum = doc._row;
-    // L = doc_status (col 12), M = sent_date (col 13)
-    const range = 'DOCUMENTS!L' + rowNum + ':M' + rowNum;
-    const ok = await sheetsUpdate(range, ['sent', sentDate]);
-    if (ok) {
-      doc.doc_status = 'sent';
-      doc.sent_date = sentDate;
-      toast('Marked as sent.');
-      if (selectedCaseId) renderDetailTab(currentDetailTab, allCases.find(c=>c.case_id===selectedCaseId));
-      renderCurrentTab();
-    } else {
-      toast('Could not update — check credentials.');
-    }
-  });
+function markNhqSubmitted() { return act('markNhq', { case_id: selectedCaseId }, 'NHQ submission marked.'); }
+function updateCaseStatus(caseId) {
+  const status = document.getElementById('new-status-select').value;
+  const box = document.getElementById('terminal-reason-input');
+  const needs = ['Dismissed','Referred to National'].includes(status);
+  if (needs && !box.value.trim()) { box.style.display = 'block'; box.focus(); toast('Please enter a reason for ' + status + '.'); return; }
+  return act('updateStatus', { case_id: caseId, status, reason: needs ? box.value : '' }, 'Status updated to: ' + status);
 }
-
-async function logReportReceived() {
-  ensureAuth(async () => {
-    const date = document.getElementById('report-date-input')?.value;
-    if (!date) { toast('Please select a date.'); return; }
-    const c = allCases.find(x => x.case_id === selectedCaseId);
-    if (!c) return;
-    // Calculate new rd_action_deadline
-    const opened = new Date(c.case_opened_date + 'T12:00:00');
-    const overall = new Date(c.overall_deadline + 'T12:00:00');
-    const received = new Date(date + 'T12:00:00');
-    const fifteenOut = new Date(received); fifteenOut.setDate(fifteenOut.getDate() + 15);
-    const rdDeadline = fifteenOut < overall ? fifteenOut : overall;
-    const rdDeadlineStr = rdDeadline.toISOString().split('T')[0];
-
-    // N = report_received_date (col 14), O = rd_action_deadline (col 15), W = last_updated (col 23)
-    const range = 'CASES!N' + c._row + ':O' + c._row;
-    const ok = await sheetsUpdate(range, [date, rdDeadlineStr]);
-    if (ok) {
-      c.report_received_date = date;
-      c.rd_action_deadline = rdDeadlineStr;
-      toast('Report receipt logged. RD deadline: ' + fmtDate(rdDeadlineStr));
-      renderDetailTab('timeline', c);
-      computeAlerts();
-    } else toast('Could not update.');
-  });
+function reopenCase(caseId) { return act('updateStatus', { case_id: caseId, status: 'Under Investigation' }, 'Case reopened.'); }
+function archiveCase(caseId, archived) {
+  const box = document.getElementById('archive-reason'), reason = box ? box.value.trim() : '';
+  if (archived && !reason) { toast('Please enter a reason for archiving.'); box.focus(); return; }
+  if (archived) document.getElementById('show-archived').checked = true; // keep it in view so it can be restored
+  return act('setArchived', { case_id: caseId, archived, reason }, archived ? 'Case archived.' : 'Case restored.');
 }
-
-async function markNhqSubmitted() {
-  ensureAuth(async () => {
-    const c = allCases.find(x => x.case_id === selectedCaseId);
-    if (!c) return;
-    // R = nhq_submitted (col 18), W = last_updated (col 23)
-    const range = 'CASES!R' + c._row;
-    const ok = await sheetsUpdate(range, ['TRUE']);
-    if (ok) {
-      c.nhq_submitted = 'TRUE';
-      toast('NHQ submission marked.');
-      renderDetailTab('timeline', c);
-      computeAlerts();
-    } else toast('Could not update.');
-  });
-}
-
-async function updateCaseStatus(caseId) {
-  ensureAuth(async () => {
-    const c = allCases.find(x => x.case_id === caseId);
-    if (!c) return;
-    const newStatus = document.getElementById('new-status-select').value;
-    const reason = document.getElementById('terminal-reason-input')?.value || '';
-    if (['Dismissed','Referred to National'].includes(newStatus) && !reason) {
-      toast('Please enter a reason for ' + newStatus + '.');
-      document.getElementById('terminal-reason-input').style.display = 'block';
-      document.getElementById('terminal-reason-input').focus();
-      return;
-    }
-    const today = new Date().toISOString().split('T')[0];
-    const closedDate = isClosed(newStatus) ? today : '';
-    // S=status(19), T=terminal_reason(20), U=closed_date(21), W=last_updated(23)
-    const range = 'CASES!S' + c._row + ':W' + c._row;
-    const ok = await sheetsUpdate(range, [newStatus, reason, closedDate, c.rd_name, today]);
-    if (ok) {
-      c.status = newStatus;
-      c.terminal_reason = reason;
-      c.closed_date = closedDate;
-      c.last_updated = today;
-      toast('Status updated to: ' + newStatus);
-      renderDetailTab('manage', c);
-      document.getElementById('d-status-badge').innerHTML = statusBadge(newStatus);
-      computeStats();
-      computeAlerts();
-      renderCurrentTab();
-    } else toast('Could not update status.');
-  });
-}
-
-async function reopenCase(caseId) {
-  ensureAuth(async () => {
-    const c = allCases.find(x => x.case_id === caseId);
-    if (!c) return;
-    const today = new Date().toISOString().split('T')[0];
-    const range = 'CASES!S' + c._row + ':W' + c._row;
-    const ok = await sheetsUpdate(range, ['Under Investigation', '', '', c.rd_name, today]);
-    if (ok) {
-      c.status = 'Under Investigation'; c.terminal_reason = ''; c.closed_date = '';
-      toast('Case reopened.');
-      renderDetailTab('manage', c);
-      document.getElementById('d-status-badge').innerHTML = statusBadge(c.status);
-      computeStats(); computeAlerts(); renderCurrentTab();
-    } else toast('Could not reopen case.');
-  });
-}
-
-async function saveNote(caseId) {
-  ensureAuth(async () => {
-    const text = document.getElementById('new-note-text')?.value?.trim();
-    if (!text) { toast('Note cannot be empty.'); return; }
-    const role = document.getElementById('new-note-role')?.value || cfg.userRole || 'RD';
-    const author = cfg.userName || 'Unknown';
-    const today = new Date().toISOString().split('T')[0];
-    const noteId = caseId + '-NOTE-' + Date.now();
-    const ok = await sheetsAppend('CASE_NOTES', [noteId, caseId, author, role, today, text]);
-    if (ok) {
-      allNotes.push({ note_id:noteId, case_id:caseId, author, author_role:role, note_date:today, note_text:text, _row: allNotes.length+2 });
-      toast('Note saved.');
-      const c = allCases.find(x=>x.case_id===caseId);
-      if(c) renderDetailTab('notes', c);
-    } else toast('Could not save note.');
-  });
+function saveNote(caseId) {
+  const text = document.getElementById('new-note-text').value.trim();
+  if (!text) { toast('Note cannot be empty.'); return; }
+  return act('addNote', { case_id: caseId, text }, 'Note saved.');
 }
 
 // ─── SHOW/HIDE TERMINAL REASON ────────────────────────────────────────────────
@@ -1199,31 +1103,10 @@ document.addEventListener('change', e => {
   }
 });
 
-// ─── MARK DOC SENT (global list) ─────────────────────────────────────────────
-window.markDocSent = markDocSent;
-
-// ─── CONFIG ───────────────────────────────────────────────────────────────────
-function openConfig() { document.getElementById('config-modal').classList.add('visible'); }
-function closeConfig() { document.getElementById('config-modal').classList.remove('visible'); }
-function saveConfig() {
-  // If admin entered new credentials, update them
-  const newKey = document.getElementById('cfg-api-key').value.trim();
-  const newClient = document.getElementById('cfg-client-id').value.trim();
-  const newSheet = document.getElementById('cfg-sheet-id').value.trim();
-  if (newKey) cfg.apiKey = newKey;
-  if (newClient) cfg.clientId = newClient;
-  if (newSheet) cfg.sheetId = newSheet;
-  cfg.userName = document.getElementById('cfg-user-name').value.trim();
-  cfg.userRole = document.getElementById('cfg-user-role').value;
-  saveCfgToStorage();
-  closeConfig();
-  toast('Settings saved.');
-}
-
 // ─── PRINT REPORT ─────────────────────────────────────────────────────────────
 function openPrintModal() {
-  const today = new Date().toISOString().split('T')[0];
-  const firstOfYear = new Date(new Date().getFullYear(), 0, 1).toISOString().split('T')[0];
+  const today = todayISO();
+  const firstOfYear = today.slice(0, 4) + '-01-01';
   document.getElementById('print-from').value = firstOfYear;
   document.getElementById('print-to').value = today;
   document.getElementById('print-modal').classList.add('visible');
@@ -1261,7 +1144,7 @@ function generatePrintReport() {
   const html = '<div style="font-family:Arial,sans-serif;font-size:11pt;padding:24pt;max-width:700pt;margin:0 auto">' +
     '<p style="text-align:center;font-weight:bold;font-size:13pt;margin:0">Delta Sigma Theta Sorority, Incorporated</p>' +
     '<p style="text-align:center;font-size:10pt;margin:2pt 0 0">Southern Region — Disciplinary Case Summary Report</p>' +
-    '<p style="text-align:center;font-size:9pt;color:#888;margin:4pt 0 16pt">' + (state||'All States') + ' · ' + fmtDate(from) + ' through ' + fmtDate(to) + '</p>' +
+    '<p style="text-align:center;font-size:9pt;color:#888;margin:4pt 0 16pt">' + (state || (me && !me.all ? me.states.join(', ') : 'All States')) + ' · ' + fmtDate(from) + ' through ' + fmtDate(to) + '</p>' +
     '<table style="width:100%;border-collapse:collapse;margin-bottom:16pt"><tr>' +
     ['Total Cases','Open','Closed','C&Ds','Probations','Sanctions','Lifts'].map((l,i)=>{
       const vals = [cases.length, open, closed, docCount('CandD'), docCount('ProbationLetter'), docCount('SanctionLetter'), docCount('CandDLift')];
@@ -1288,47 +1171,68 @@ function renderAll() {
   applyFilters();
 }
 
-// ─── INIT ─────────────────────────────────────────────────────────────────────
-// Load any locally stored user preferences (name/role only)
-function loadCfg() {
+// ─── PEOPLE (Admin only) ──────────────────────────────────────────────────────
+function esc(v) { return clean({ v: String(v == null ? '' : v).replace(/&/g, '&amp;') }).v; }
+async function openPeople() {
+  const box = document.getElementById('cases-list');
+  if (!people) box.innerHTML = '<div class="empty-state"><p>Loading people…</p></div>';
+  try { people = await DST.call('listPeople'); if (currentTab === 'people' && !editing) renderPeople(); }
+  catch (e) { if (currentTab === 'people') box.innerHTML = '<div class="empty-state"><p>' + esc(e.message) + '</p></div>'; }
+}
+function editPerson(i) {
+  editing = i < 0 ? { isNew: true, email: '', name: '', role: '', region: people.regions[0], states: [], active: true } : Object.assign({}, people.people[i]);
+  renderPeople(); document.getElementById('pf-' + (i < 0 ? 'email' : 'name')).focus();
+}
+function readPerson() {
+  const v = id => document.getElementById('pf-' + id).value;
+  Object.assign(editing, { email: v('email'), name: v('name'), role: v('role'), region: v('region'), active: document.getElementById('pf-active').checked,
+    states: [...document.querySelectorAll('.pf-state:checked')].map(x => x.value) });
+}
+function limitedRole() { const r = people.roles.find(x => x.name === editing.role); return !!r && !r.allStates; }
+function roleChanged() { readPerson(); document.getElementById('pf-states').style.display = limitedRole() ? '' : 'none'; }
+function cancelPerson() { editing = null; renderPeople(); }
+async function savePerson() {
+  if (busy) return;
+  readPerson(); busy = true;
+  const btn = document.getElementById('pf-save'), err = document.getElementById('pf-err');
+  btn.disabled = true; btn.textContent = 'Saving…'; err.textContent = '';
   try {
-    const stored = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
-    // Only carry over user name and role from localStorage — credentials are hardcoded
-    if (stored.userName) cfg.userName = stored.userName;
-    if (stored.userRole) cfg.userRole = stored.userRole;
-  } catch(e) {}
+    await DST.call('savePerson', editing);
+    toast((editing.name || editing.email) + ' saved.'); editing = null;
+    await openPeople();
+  } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Save'; }
+  finally { busy = false; }
 }
-loadCfg();
-
-// Admin config — opens the modal for credential updates (admin use only)
-function openAdminConfig() {
-  document.getElementById('cfg-sheet-id').value = cfg.sheetId || SHEET_ID;
-  document.getElementById('cfg-api-key').value = '';
-  document.getElementById('cfg-client-id').value = '';
-  document.getElementById('cfg-user-name').value = cfg.userName || '';
-  document.getElementById('cfg-user-role').value = cfg.userRole || 'RD';
-  document.getElementById('config-modal').classList.add('visible');
+function renderPeople() {
+  const e = editing, opt = (list, now) => list.map(x => '<option' + (x === now ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
+  const form = !e ? '' : '<div class="person-form"><div class="person-grid">' +
+    '<label class="pf">Google account email<input id="pf-email" type="email" autocomplete="off" value="' + esc(e.email) + '"' + (e.isNew ? '' : ' readonly') + '></label>' +
+    '<label class="pf">Name<input id="pf-name" autocomplete="off" value="' + esc(e.name) + '"></label>' +
+    '<label class="pf">Role<select id="pf-role" onchange="roleChanged()"><option value="">Choose a role</option>' + opt(people.roles.map(r => r.name), e.role) + '</select></label>' +
+    '<label class="pf">Region<select id="pf-region">' + (people.regions.includes(e.region) ? '' : '<option value="">Choose a region</option>') + opt(people.regions, e.region) + '</select></label></div>' +
+    '<fieldset id="pf-states"' + (limitedRole() ? '' : ' style="display:none"') + '><legend>States this person can see</legend>' +
+      people.states.map(s => '<label><input type="checkbox" class="pf-state" value="' + esc(s) + '"' + (e.states.includes(s) ? ' checked' : '') + '> ' + esc(s) + '</label>').join('') + '</fieldset>' +
+    '<div class="person-help"><label><input type="checkbox" id="pf-active"' + (e.active ? ' checked' : '') + '> Access is on</label></div>' +
+    '<div class="person-err" id="pf-err" role="alert"></div>' +
+    '<button class="save-note-btn" id="pf-save" onclick="savePerson()">Save</button> <button class="mark-sent-btn" style="padding:5px 12px" onclick="cancelPerson()">Cancel</button></div>';
+  document.getElementById('cases-list').innerHTML = form +
+    (e ? '' : '<button class="save-note-btn" onclick="editPerson(-1)">+ Add person</button>') +
+    '<div class="person-help">Each email has one role. Turning access off takes effect right away and keeps the person\u2019s history.</div>' +
+    '<table class="people-table"><thead><tr><th>Name</th><th>Role</th><th>States</th><th>Access</th><th></th></tr></thead><tbody>' +
+    people.people.map((p, i) => '<tr class="' + (p.active ? '' : 'off') + '"><td><strong>' + esc(p.name) + '</strong>' + (p.you ? ' (you)' : '') + '<br>' + esc(p.email) + '</td><td>' + esc(p.role) + '</td><td>' +
+      ((people.roles.find(r => r.name === p.role) || {}).allStates ? 'All' : esc(p.states.join(', ') || 'None')) + '</td><td>' + (p.active ? 'On' : 'Off') +
+      '</td><td><button class="mark-sent-btn" aria-label="Edit ' + esc(p.name) + '" onclick="editPerson(' + i + ')">Edit</button></td></tr>').join('') + '</tbody></table>';
 }
 
-// User identity modal — for non-admin users to set their name/role for notes
-window.addEventListener('DOMContentLoaded', () => {
-  // Check if user has set their name — if not, show a simplified prompt
-  if (!cfg.userName) {
-    setTimeout(() => {
-      const name = prompt('Welcome to the DST Southern Region Dashboard.\n\nPlease enter your name (used for case notes and activity log):');
-      if (name && name.trim()) {
-        cfg.userName = name.trim();
-        const role = prompt('Select your role:\n1. Regional Director\n2. State Coordinator\n3. Investigation Lead\n4. Regional Staff\n\nEnter number:');
-        const roles = {'1':'RD','2':'Coordinator','3':'Investigator','4':'Staff'};
-        cfg.userRole = roles[role] || 'Staff';
-        saveCfgToStorage();
-      }
-    }, 1500);
-  }
-});
-
-// Always auto-connect on load
-initGoogleApi();
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+if (!window.DST || !DST.configured) {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('signin').style.display = 'flex';
+  document.getElementById('signin-msg').textContent = 'This dashboard is not connected yet. Add the two values to dst-connect.js (see the Setup Guide).';
+} else {
+  DST.onChange(ok => { if (ok) fetchAllData(); else showSignIn(); });
+  if (DST.signedIn()) fetchAllData(); else showSignIn();
+}
 </script>
 </body>
 </html>
