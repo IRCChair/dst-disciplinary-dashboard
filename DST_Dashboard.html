@@ -1484,8 +1484,12 @@ async function saveOpen() {
   say(wasApproved ? 'Saved. The approval was cancelled.' : 'Changes saved.', 'The old copy may still be in the case folder.'); return true;
 }
 async function submitOpen() { if (edited() && !await saveOpen()) return; if (await change('submitLetter')) { toast('Submitted for approval.'); finishLetter(); } }
-async function approveOpen() {
+async function approveOpen(blanksOk) {
   const box = document.getElementById('ask-text');
+  const empty = box && box.dataset.for === 'approve' ? [] : blanks(frameBody().textContent);
+  if (empty.length && !blanksOk) {
+    ask('<div id="ask-blanks" style="font-size:13px;margin-bottom:6px"><strong>This letter still has blanks:</strong> ' + esc(empty.join(', ')) + '. Type them into the letter, or approve it as it is.</div><button class="lbtn go" onclick="ask(null)">Go back and fix</button> <button class="lbtn" onclick="approveOpen(true)">Approve anyway</button>'); return;
+  }
   if (letter.doc.doc_type === 'CandDLift' && me.role !== 'Regional Director' && !(box && box.dataset.for === 'approve' && box.value.trim())) {
     ask('<label for="ask-text" style="font-size:12px;font-weight:600">Why are you approving this lift in place of the Regional Director?</label><textarea id="ask-text" data-for="approve" rows="2"></textarea><button class="lbtn go" onclick="approveOpen()">Approve</button> <button class="lbtn" onclick="ask(null)">Cancel</button>'); return;
   }
@@ -1504,13 +1508,18 @@ function letterFile(d) {
   const name = plain(d.chapter_name) === plain(d.subject_name) || w.length < 2 ? w.join('-') : w[w.length - 1] + '-' + w.slice(0, -1).join('-');
   return (['approved', 'sent'].includes(d.doc_status) ? '' : 'DRAFT_') + d.case_id + '_' + d.doc_type + '_' + name + (n ? '_' + n[1] : '') + '.doc';
 }
+// Word only keeps page margins when the text sits in a named section, and otherwise may open the file in Web Layout, which shows none.
+function wordPage(html) {
+  return html.replace('@page{size:letter;margin:1in}', '@page{size:letter;margin:1in}@page WordSection1{size:8.5in 11in;margin:1in}div.WordSection1{page:WordSection1}').replace('</head>', '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->' + '</head>')
+    .replace(/<body>([\s\S]*)<\/body>/, (x, t) => '<body><div class="WordSection1">' + t + '</div></body>');
+}
 function saveWord(d, body) {
   const final = ['approved', 'sent'].includes(d.doc_status), root = fillSignature(safeLetter(body), d);
   root.querySelectorAll('[contenteditable],[data-sig]').forEach(e => { e.removeAttribute('contenteditable'); e.removeAttribute('data-sig'); });
   const mark = final ? '' : '<p style="text-align:center;color:#C00000;font-weight:bold;border:1.5pt solid #C00000;padding:4pt;margin:0 0 12pt">DRAFT: NOT APPROVED, DO NOT SEND</p>';
   const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>@page{size:letter;margin:1in}' +
     (DOC_CSS[d.doc_type] || LETTER_CSS) + '</style></head><body>' + mark + root.innerHTML + mark + '</body></html>';
-  const u = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' })), a = document.createElement('a');
+  const u = URL.createObjectURL(new Blob(['\ufeff', wordPage(html)], { type: 'application/msword' })), a = document.createElement('a');
   a.href = u; a.download = letterFile(d); a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
 }
 function downloadOpen() {

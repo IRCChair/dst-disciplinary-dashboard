@@ -581,8 +581,13 @@ function wrapForWord(html,title){
 <body>${html}</body></html>`;
 }
 
+// Word only keeps page margins when the text sits in a named section, and otherwise may open the file in Web Layout, which shows none.
+function wordPage(html) {
+  return html.replace('@page{size:letter;margin:1in}', '@page{size:letter;margin:1in}@page WordSection1{size:8.5in 11in;margin:1in}div.WordSection1{page:WordSection1}').replace('</head>', '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->' + '</head>')
+    .replace(/<body>([\s\S]*)<\/body>/, (x, t) => '<body><div class="WordSection1">' + t + '</div></body>');
+}
 function downloadWord(html,filename){
-  const b=new Blob(["\ufeff",html],{type:"application/msword"});
+  const b=new Blob(["\ufeff",wordPage(html)],{type:"application/msword"});
   const u=URL.createObjectURL(b);
   const a=document.createElement("a");
   a.href=u;a.download=filename;a.click();
