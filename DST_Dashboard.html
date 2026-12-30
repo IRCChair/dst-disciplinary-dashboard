@@ -84,11 +84,9 @@ code,
 
 /* ─── SUMMARY STATS ────────────────────────────────────────────────────────── */
 #stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:16px 24px;background:#fff;border-bottom:1px solid var(--border)}
-.stat-card{padding:12px 14px;background:var(--ivory);border-radius:8px;border:1px solid var(--border);text-align:center}
+.stat-card{padding:12px 8px;background:var(--ivory);border-radius:8px;border:1px solid var(--border);text-align:center}
 .stat-card .num{font-size:26px;font-weight:700;color:var(--crimson);line-height:1;font-family:'SF Mono','Consolas',monospace}
-.stat-card .lbl{font-size:10px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
-.stat-card.highlight{background:var(--flag-red);border-color:#D4AAAA}
-.stat-card.highlight .num{color:var(--wine)}
+.stat-card .lbl{font-size:12px;font-weight:600;color:#555;margin-top:5px;white-space:nowrap}
 
 /* ─── MAIN LAYOUT ──────────────────────────────────────────────────────────── */
 #main{display:flex;height:calc(100vh - 50px - 42px);overflow:hidden}
@@ -100,8 +98,10 @@ code,
 .filter-select{border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;background:#fff;color:var(--slate)}
 .filter-input{border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:12px;flex:1;min-width:140px}
 .tab-row{display:flex;border-bottom:1px solid var(--border);background:#fff}
-.tab-btn{padding:10px 16px;font-size:12px;font-weight:600;color:#888;border:none;background:none;border-bottom:2px solid transparent;letter-spacing:.03em;text-transform:uppercase}
-.tab-btn.active{color:var(--crimson);border-bottom-color:var(--crimson)}
+.tab-btn{padding:12px 13px 10px;font-size:13px;font-weight:700;color:#2B2B2B;border:none;background:none;border-bottom:3px solid transparent}
+.tab-btn:hover,.detail-tab:hover{background:var(--ivory);border-bottom-color:#D9C9C9}
+.tab-btn.active,.detail-tab.active{color:var(--crimson);border-bottom-color:var(--crimson)}
+.tab-btn:focus-visible,.detail-tab:focus-visible{outline:2px solid var(--crimson);outline-offset:-3px}
 #cases-list{flex:1;overflow-y:auto;padding:10px}
 
 /* ─── CASE ROW ─────────────────────────────────────────────────────────────── */
@@ -147,8 +147,7 @@ code,
 .detail-header .case-id-lg{font-family:'SF Mono','Consolas',monospace;font-size:14px;font-weight:700;opacity:.85}
 .detail-header .case-title{font-size:15px;font-weight:600;margin:2px 0 6px}
 .detail-tabs{display:flex;background:#fff;border-bottom:1px solid var(--border)}
-.detail-tab{padding:8px 14px;font-size:11px;font-weight:600;color:#888;border:none;background:none;border-bottom:2px solid transparent;text-transform:uppercase;letter-spacing:.04em}
-.detail-tab.active{color:var(--crimson);border-bottom-color:var(--crimson)}
+.detail-tab{padding:10px 11px 8px;font-size:12px;font-weight:700;color:#2B2B2B;border:none;background:none;border-bottom:3px solid transparent}
 .detail-body{flex:1;overflow-y:auto;padding:14px}
 
 /* ─── DETAIL SECTIONS ──────────────────────────────────────────────────────── */
@@ -262,16 +261,29 @@ code,
 .person-err{font-size:12px;color:#9B1C1C;margin-top:8px}
 
 /* ─── LETTERS ─── */
-.tab-row{overflow-x:auto}
+.tab-row{overflow-x:auto;min-height:46px}
 .tab-btn{white-space:nowrap}
-.tab-count{background:var(--crimson);color:#fff;border-radius:9px;padding:1px 7px;font-size:11px;margin-left:5px}
-.doc-actions{display:flex;gap:6px;flex-shrink:0}
+.tab-count{display:inline-block;min-width:20px;box-sizing:border-box;text-align:center;background:var(--crimson);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;line-height:20px;margin-left:7px}
+.tab-count[hidden]{display:none}
+.pkg{background:#fff;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;overflow:hidden}
+.pkg-head{display:flex;gap:10px;align-items:center;padding:10px 12px;background:#FBF8F6;border-bottom:1px solid var(--border)}
+.pkg-head .who{flex:1;min-width:0;word-break:break-word}
+.pkg-name{font-size:14px;font-weight:700;color:#2B2B2B}
+.pkg-sub{font-size:12px;color:#666;margin-top:2px}
+.pkg-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:8px 12px 8px 26px;font-size:12px;border-bottom:1px solid #F0EAEA}
+.pkg-row:last-child{border-bottom:none}
+.pkg-row.tickable{grid-template-columns:auto minmax(0,1fr) auto auto;padding-left:12px}
+.pkg-row .kind{font-size:13px;font-weight:600;color:#2B2B2B}
+.pkg-row.rest .kind{font-weight:500;color:#666}
+.pkg-row .doc-status-tag{justify-self:end;white-space:nowrap}
+.pkg-row .full{grid-column:1/-1;margin-top:0}
+.pkg-row .to{color:#555;line-height:1.5;word-break:break-word}
+.pkg-split{padding:6px 12px;font-size:12px;color:#666;background:#FBF8F6;border-bottom:1px solid #F0EAEA}
+.folder-link{color:var(--crimson);font-weight:600}
+.doc-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
 .doc-note{font-size:12px;color:#7A5E00;background:#FFF8E0;border:1px solid #E8C84B;border-radius:6px;padding:6px 8px;margin-top:6px}
 .send-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:12px}
 .send-bar input[type=date]{border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px}
-.send-row{display:flex;gap:10px;align-items:flex-start}
-.send-row input{margin-top:3px}
-.send-row .who{flex:1;min-width:0;word-break:break-word;line-height:1.5}
 #letter-view{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;padding:2vh 2vw}
 #letter-view.open{display:flex;justify-content:center}
 .letter-box{background:var(--ivory);border-radius:10px;width:100%;max-width:900px;display:flex;flex-direction:column;overflow:hidden}
@@ -332,13 +344,13 @@ code,
 
 <!-- STATS ROW -->
 <div id="stats-row">
-  <div class="stat-card highlight"><div class="num" id="s-open">—</div><div class="lbl">Open Cases</div></div>
+  <div class="stat-card"><div class="num" id="s-open">—</div><div class="lbl">Open Cases</div></div>
   <div class="stat-card"><div class="num" id="s-total">—</div><div class="lbl">Total Cases</div></div>
   <div class="stat-card"><div class="num" id="s-alleg">—</div><div class="lbl">Allegations</div></div>
-  <div class="stat-card"><div class="num" id="s-cd">—</div><div class="lbl">C&Ds Issued</div></div>
+  <div class="stat-card"><div class="num" id="s-cd">—</div><div class="lbl">C&amp;D Letters Issued</div></div>
   <div class="stat-card"><div class="num" id="s-prob">—</div><div class="lbl">Probations</div></div>
   <div class="stat-card"><div class="num" id="s-sanc">—</div><div class="lbl">Sanctions</div></div>
-  <div class="stat-card"><div class="num" id="s-lift">—</div><div class="lbl">C&D Lifts</div></div>
+  <div class="stat-card"><div class="num" id="s-lift">—</div><div class="lbl">C&amp;D Lifts</div></div>
   <div class="stat-card"><div class="num" id="s-closed">—</div><div class="lbl">Closed</div></div>
 </div>
 
@@ -375,6 +387,10 @@ code,
         <option>C&D Lifted</option>
         <option>Dismissed</option>
         <option>Referred to National</option>
+      </select>
+      <select class="filter-select" id="filter-letter" aria-label="Letter status" style="display:none" onchange="applyFilters()">
+        <option value="">All letter statuses</option>
+        <option value="draft">Draft</option><option value="submitted">Waiting for approval</option><option value="approved">Approved</option><option value="sent">Sent</option>
       </select>
       <label id="archived-wrap" style="display:none;font-size:12px"><input type="checkbox" id="show-archived" onchange="applyFilters()"> Show archived</label>
     </div>
@@ -542,7 +558,8 @@ async function fetchAllData() {
   try {
     const d = await DST.call('load');
     me = d.user;
-    allCases = d.cases.map(clean); allDocs = d.documents.map(clean);
+    allCases = d.cases.map(clean); allCases.forEach(c => { c.subject_type = { 'Active Member': 'Current Member', 'Inactive Member': 'Former Member' }[c.subject_type] || c.subject_type; }); // names used before Dec 30, 2026
+    allDocs = d.documents.map(clean);
     archivedCases = allCases.filter(isArchived); allCases = allCases.filter(c => !isArchived(c));
     const away = new Set(archivedCases.map(c => c.case_id));
     archivedDocs = allDocs.filter(x => away.has(x.case_id)); allDocs = allDocs.filter(x => !away.has(x.case_id));
@@ -569,7 +586,7 @@ async function fetchAllData() {
 }
 
 function showSignIn(msg) {
-  me = null; people = null; editing = null; allCases = []; allDocs = []; archivedCases = []; archivedDocs = []; allNotes = []; selectedCaseId = null;
+  me = null; people = null; editing = null; peopleNote = null; allCases = []; allDocs = []; archivedCases = []; archivedDocs = []; allNotes = []; selectedCaseId = null;
   if (msg || !edited()) hideLetter(); // an expired sign-in keeps unsaved typing, for the same person only
   document.getElementById('detail-body').innerHTML = '';
   document.getElementById('detail-content').classList.remove('visible');
@@ -599,8 +616,9 @@ function showForRole() {
   const tray = approvalQueue().length, ready = readyDocs().length;
   document.getElementById('tab-approvals').style.display = approves().length ? '' : 'none';
   document.getElementById('tab-ready').style.display = may('send') ? '' : 'none';
-  document.getElementById('n-approvals').textContent = tray || ''; document.getElementById('n-approvals').hidden = !tray;
-  document.getElementById('n-ready').textContent = ready || ''; document.getElementById('n-ready').hidden = !ready;
+  [['n-approvals', tray], ['n-ready', ready]].forEach(([id, n]) => {
+    const el = document.getElementById(id); el.hidden = !n; el.textContent = n > 99 ? '99+' : n || ''; el.title = n + (n === 1 ? ' letter' : ' letters');
+  });
   if ((currentTab === 'approvals' && !approves().length) || (currentTab === 'ready' && !may('send'))) switchTab('cases', document.querySelector('.tab-btn'));
   if (!may('admin')) {
     document.getElementById('show-archived').checked = false;
@@ -615,8 +633,8 @@ async function act(action, payload, done) {
   if (busy) { toast('Still saving…'); return false; }
   busy = true; document.body.style.cursor = 'progress';
   try {
-    await DST.call(action, payload);
-    toast(done);
+    const r = await DST.call(action, payload);
+    toast(r && r.drive ? done + ' ' + r.drive : done, r && r.drive ? 9000 : 3000);
     if (await fetchAllData() && selectedCaseId) selectCase(selectedCaseId);
     return true;
   } catch (e) {
@@ -754,6 +772,7 @@ function renderCaseRow(c) {
 
 // ─── CASES LIST ───────────────────────────────────────────────────────────────
 function applyFilters() {
+  if (currentTab === 'documents') renderDocumentsTab();
   const q = (document.getElementById('search-input').value || '').toLowerCase();
   const state = document.getElementById('filter-state').value;
   const status = document.getElementById('filter-status').value;
@@ -796,19 +815,20 @@ function renderCasesList() {
 function renderDocumentsTab() {
   const el = document.getElementById('cases-list');
   const q = (document.getElementById('search-input').value || '').toLowerCase();
-  const state = document.getElementById('filter-state').value;
+  const state = document.getElementById('filter-state').value, stage = document.getElementById('filter-letter').value;
   let docs = allDocs.filter(d => {
     if (state && d.state !== state) return false;
+    if (stage && stageOf(d) !== stage) return false;
     if (q) {
       const h = (d.case_id + d.subject_name + d.chapter_name + docLabel(d)).toLowerCase();
       if (!h.includes(q)) return false;
     }
     return true;
   });
-  // Sort by generated_date desc
-  docs = docs.sort((a,b) => (b.generated_date || '').localeCompare(a.generated_date || ''));
   if (!docs.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📄</div><p>No documents found.</p></div>'; return; }
-  el.innerHTML = docs.map(d => docRow(d, true)).join('');
+  // A search for one letter still shows that person's whole package. Unfinished packages come first.
+  const gs = packages(docs, allDocs), left = g => g.docs.some(d => d.doc_status !== 'sent');
+  el.innerHTML = gs.filter(left).concat(gs.filter(g => !left(g))).map(g => pkgBox(g, true, !!stage)).join('');
 }
 
 // ─── FLAGS TAB ────────────────────────────────────────────────────────────────
@@ -910,7 +930,9 @@ function renderByStateTab() {
 // ─── TAB SWITCHING ────────────────────────────────────────────────────────────
 function switchTab(tab, btn) {
   currentTab = tab; editing = null;
-  document.getElementById('case-toolbar').style.display = ['people','approvals','ready'].includes(tab) ? 'none' : '';
+  document.getElementById('case-toolbar').style.display = ['cases', 'documents'].includes(tab) ? '' : 'none';
+  document.getElementById('filter-status').style.display = tab === 'cases' ? '' : 'none';
+  document.getElementById('filter-letter').style.display = tab === 'documents' ? '' : 'none';
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   renderCurrentTab();
@@ -965,8 +987,21 @@ function dr(label, value, mono) {
   return '<div class="detail-row"><span class="dk">' + label + '</span><span class="dv' + (mono?' mono':'') + '">' + (value||'—') + '</span></div>';
 }
 
+// The case's folder in Google Drive, for people who can open it or file into it.
+function unfiled(c) { return allDocs.filter(d => d.case_id === c.case_id && ['approved', 'sent'].includes(d.doc_status) && d.approved_by && d.filed !== 'TRUE').length; }
+function renderFolder(c) {
+  if (isArchived(c) || !(may('folders') || may('send'))) return '';
+  const n = unfiled(c), btn = t => '<button class="update-status-btn" style="margin-top:8px" onclick="fileCase(\'' + c.case_id + '\')">' + t + '</button>';
+  return '<div class="detail-section"><div class="detail-section-title">Case folder</div><div style="font-size:12px;line-height:1.6;color:#555">' +
+    (!c.has_folder ? 'This case has no folder in Google Drive yet.</div>' + btn('Create the case folder')
+      : (c.folder_url ? '<a class="folder-link" href="' + c.folder_url + '" target="_blank" rel="noopener">Open the case folder in Google Drive</a><br>' : '') +
+        'Approved letters are filed there automatically. Put evidence, interviews and the final report in \u201c2 Added by hand\u201d.</div>' +
+        (n ? '<div class="doc-note">' + n + (n > 1 ? ' approved letters aren\u2019t' : ' approved letter isn\u2019t') + ' in the folder yet.</div>' + btn('File now') : '')) + '</div>';
+}
+function fileCase(id) { return act('fileCase', { case_id: id }, 'The case folder is up to date.'); }
+
 function renderOverview(c) {
-  return '<div class="detail-section">' +
+  return renderFolder(c) + '<div class="detail-section">' +
     '<div class="detail-section-title">Case Information</div>' +
     dr('Case ID', c.case_id, true) +
     dr('Region', c.region || 'Southern') +
@@ -1039,8 +1074,7 @@ function renderTimeline(c) {
 function renderDocsDetail(c) {
   const docs = allDocs.concat(archivedDocs).filter(d => d.case_id === c.case_id);
   if (!docs.length) return '<div class="empty-state"><div class="icon">📄</div><p>No documents for this case yet.</p></div>';
-  const sorted = docs.sort((a,b) => (b.generated_date||'').localeCompare(a.generated_date||''));
-  return sorted.map(d => docRow(d, false)).join('');
+  return packages(docs).map(g => pkgBox(g, false)).join('');
 }
 
 function renderNotesDetail(c) {
@@ -1212,6 +1246,7 @@ const FORM_CSS = 'body{font-family:Arial,sans-serif;font-size:11pt;line-height:1
 const DOC_CSS = { DAF: FORM_CSS + 'margin:14pt 0 4pt;background:#ddd;padding:3pt 6pt}', ISR: FORM_CSS + 'margin:14pt 0 4pt;font-weight:bold}',
   AllegationsReport: FORM_CSS + 'margin:14pt 0 6pt;font-weight:bold;text-transform:uppercase;border-bottom:1pt solid #ccc;padding-bottom:3pt}' };
 let letter = null;      // the open letter: { doc, body, start, queue, editing }
+let driveNote = '';     // a Google Drive problem with the last change, if any
 let nextUp = {};        // letters fetched ahead of time, by doc_id
 let ticked = new Set(); // letters ticked in Ready to send
 
@@ -1229,19 +1264,56 @@ function stageLine(d) {
   if (d.doc_status === 'submitted') return 'Submitted by ' + d.submitted_by + ' · ' + fmtDate(d.submitted_date);
   return 'Prepared by ' + (d.generated_by||'—') + ' · ' + fmtDate(d.generated_date);
 }
-function docRow(d, showCase) {
-  return '<div class="doc-row"><div class="doc-row-top"><span class="doc-type-tag" style="text-transform:none">' + docLabel(d).replace('&', '&amp;') + '</span>' + stageTag(d) + '</div>' +
-    '<div class="doc-subject">' + (d.subject_name||'—') + (showCase ? ' — <span class="mono">' + d.case_id + '</span>' : '') + '</div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span class="doc-date">' + stageLine(d) + '</span>' +
-    '<span class="doc-actions"><button class="mark-sent-btn" onclick="openLetter(\'' + d.doc_id + '\')">Open</button></span></div>' +
-    (d.review_note && d.doc_status === 'draft' ? '<div class="doc-note"><strong>Sent back.</strong> ' + d.review_note + '</div>' : '') + '</div>';
+// Letters are grouped by who they are about, one box per person or chapter in a case, in the order the process uses them.
+const DOC_ORDER = ['AllegationsReport', 'CandD', 'CandDLift', 'ProbationLetter', 'SanctionLetter', 'DAF', 'ISR'];
+// Member numbers are optional. A letter without one joins the same name's box, unless two people in the case share that name.
+function pkgKeys(docs) {
+  const same = d => JSON.stringify([d.case_id, d.subject_name.trim().replace(/\s+/g, ' ').toLowerCase()]), nums = {};
+  docs.forEach(d => { if (d.doc_type !== 'AllegationsReport' && d.subject_num) (nums[same(d)] = nums[same(d)] || new Set()).add(d.subject_num); });
+  return d => d.doc_type === 'AllegationsReport' ? d.case_id : same(d) + ((nums[same(d)] || new Set()).size > 1 ? d.subject_num || '' : '');
 }
+function inOrder(a, b) { return DOC_ORDER.indexOf(a.doc_type) - DOC_ORDER.indexOf(b.doc_type) || (a.generated_date||'').localeCompare(b.generated_date||'') || a.doc_id.localeCompare(b.doc_id); }
+// Every box holding at least one of these letters, with the rest of that person's letters beside them.
+function packages(docs, all) {
+  const pkgKey = pkgKeys(allDocs.concat(archivedDocs)), map = new Map(); docs.forEach(d => { const k = pkgKey(d); if (!map.has(k)) map.set(k, { key: k, docs: [], hit: [] }); map.get(k).hit.push(d); });
+  (all || docs).forEach(d => { const g = map.get(pkgKey(d)); if (g) g.docs.push(d); });
+  return [...map.values()].map(g => { g.docs.sort(inOrder); g.hit.sort(inOrder); const d = g.docs[0]; g.report = d.doc_type === 'AllegationsReport'; g.case_id = d.case_id; g.chapter = d.chapter_name; g.name = g.report ? 'Allegations Report' : d.subject_name || '—'; return g; })
+    .sort((x, y) => x.case_id.localeCompare(y.case_id) || (y.report - x.report) || lastFirst(x).localeCompare(lastFirst(y)) || x.key.localeCompare(y.key));
+}
+function lastFirst(g) { const w = plain(g.name).trim().split(/\s+/); return g.name === g.chapter ? w.join(' ') : (w[w.length - 1] + ' ' + w.join(' ')).toLowerCase(); }
+function tally(docs) { return ['draft', 'submitted', 'approved', 'sent'].map(k => [k, docs.filter(d => stageOf(d) === k).length]).filter(x => x[1]).map(([k, n]) => n + ' ' + STAGE[k].toLowerCase()).join(' · '); }
+function pkgHead(g, showCase, extra, before) {
+  const sub = (showCase ? ['<span class="mono">' + g.case_id + '</span>'] : []).concat(g.chapter && g.chapter !== g.name ? [g.chapter] : [], tally(g.docs));
+  return '<div class="pkg-head">' + (before || '') + '<div class="who"><div class="pkg-name">' + g.name + '</div><div class="pkg-sub">' + sub.join(' · ') + '</div></div>' + (extra || '') + '</div>';
+}
+function kindName(d) { return docLabel(d).replace('&', '&amp;'); }
+function openBtn(d, more) {
+  return '<span class="doc-actions">' + (d.drive_url ? '<a class="folder-link" style="font-size:11px" href="' + d.drive_url + '" target="_blank" rel="noopener">In Drive</a>' : '') +
+    '<button class="mark-sent-btn" aria-label="Open ' + kindName(d) + ' for ' + d.subject_name + '" onclick="openLetter(\'' + d.doc_id + '\')">Open</button>' + (more || '') + '</span>';
+}
+function pkgRow(d, rest) {
+  return '<div class="pkg-row' + (rest ? ' rest' : '') + '"><div><div class="kind">' + kindName(d) + '</div><div class="doc-date">' + stageLine(d) + '</div></div>' + stageTag(d) + openBtn(d) +
+    (d.review_note && d.doc_status === 'draft' ? '<div class="doc-note full"><strong>Sent back.</strong> ' + d.review_note + '</div>' : '') + '</div>';
+}
+// split: the letters that match a filter first, then the rest of that person's letters.
+function pkgBox(g, showCase, split) {
+  const rest = split ? g.docs.filter(d => !g.hit.includes(d)) : [];
+  return '<div class="pkg">' + pkgHead(g, showCase) + (split ? g.hit : g.docs).map(d => pkgRow(d)).join('') + restRows(rest) + '</div>';
+}
+function restRows(rest) { return rest.length ? '<div class="pkg-split">Also in this package</div>' + rest.map(d => pkgRow(d, true)).join('') : ''; }
+function count(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
 function renderApprovals() {
   const q = approvalQueue(), el = document.getElementById('cases-list');
   if (!q.length) { el.innerHTML = '<div class="empty-state"><div class="icon">✅</div><p>Nothing is waiting for your approval.</p></div>'; return; }
-  el.innerHTML = '<div class="send-bar"><span style="flex:1">' + q.length + (q.length > 1 ? ' letters are' : ' letter is') + ' waiting for your approval.</span><button class="lbtn go" onclick="startReview()">Review one at a time</button></div>' + q.map(d => docRow(d, true)).join('');
+  const gs = packages(q, allDocs);
+  el.innerHTML = '<div class="send-bar"><span style="flex:1">' + count(q.length, 'letter') + ' waiting for your approval, in ' + count(gs.length, 'package') + '.</span><button class="lbtn go" onclick="startReview()">Review all, one at a time</button></div>' +
+    gs.map(g => { const rest = g.docs.filter(d => !g.hit.includes(d));
+      return '<div class="pkg">' + pkgHead(g, true, '<button class="lbtn go" data-key="' + esc(g.key) + '" onclick="startReview(this.dataset.key)">Review ' + (g.hit.length > 1 ? 'these ' + g.hit.length : 'this letter') + '</button>') +
+        g.hit.map(d => pkgRow(d)).join('') + restRows(rest) + '</div>'; }).join('');
 }
-function startReview() { const q = approvalQueue().map(d => d.doc_id); if (q.length) openLetter(q[0], q); }
+// Goes through one person's letters before moving to the next person.
+function startReview(key) { const q = packages(approvalQueue()).filter(g => !key || g.key === key).flatMap(g => g.hit.map(d => d.doc_id)); if (q.length) openLetter(q[0], q); }
 function renderReady() {
   const q = readyDocs(), el = document.getElementById('cases-list');
   ticked = new Set([...ticked].filter(id => q.some(d => d.doc_id === id)));
@@ -1250,21 +1322,27 @@ function renderReady() {
   el.innerHTML = '<div class="person-help" style="margin-top:0">Download each letter and email it separately. Then tick the ones you sent, enter the date and record them. Anything you don’t tick stays here.</div>' +
     '<div class="send-bar"><label><input type="checkbox" id="tick-all" onchange="tickAll(this.checked)"> All</label><span id="tick-count" style="flex:1"></span>' +
     '<label>Date sent <input type="date" id="sent-date" max="' + todayISO() + '" value="' + (was ? was.value : '') + '"></label><button class="lbtn go" id="record-sent" onclick="recordSent()">Record as sent</button></div>' +
-    q.map(d => '<div class="doc-row send-row"><input type="checkbox" class="tick" value="' + d.doc_id + '" aria-label="' + docLabel(d).replace('&','&amp;') + ' for ' + d.subject_name + '"' + (ticked.has(d.doc_id) ? ' checked' : '') + ' onchange="tickOne(this)">' +
-      '<div class="who"><strong>' + d.subject_name + '</strong> · ' + docLabel(d).replace('&','&amp;') + ' · <span class="mono">' + d.case_id + '</span><br>' +
-      'To: ' + (d.subject_email || (TO_HQ.includes(d.doc_type) ? 'National Headquarters' : '<span style="color:#9B1C1C">No email on file</span>')) +
-      (d.cc_list ? '<br><span style="color:#666">Copies: ' + d.cc_list.split(' | ').join('; ') + '</span>' : '') + '<br><span class="doc-date">' + stageLine(d) + '</span></div>' +
-      '<span class="doc-actions"><button class="mark-sent-btn" onclick="openLetter(\'' + d.doc_id + '\')">Open</button><button class="mark-sent-btn" onclick="downloadLetter(\'' + d.doc_id + '\')">Download</button></span></div>').join('');
+    packages(q, allDocs).map(g => { const wait = g.docs.filter(d => ['draft', 'submitted'].includes(stageOf(d))), done = g.docs.filter(d => d.doc_status === 'sent');
+      return '<div class="pkg">' + pkgHead(g, true, '', '<input type="checkbox" class="tick-pkg" aria-label="Tick every letter ready for ' + g.name + '" onchange="tickPkg(this)">') +
+        (wait.length ? '<div class="doc-note" style="margin:8px 12px">This package isn’t complete yet: ' + wait.map(d => kindName(d) + ' (' + STAGE[stageOf(d)].toLowerCase() + ')').join(', ') + '.</div>' : '') +
+        g.hit.map(d => '<div class="pkg-row tickable send-row"><input type="checkbox" class="tick" value="' + d.doc_id + '" aria-label="' + kindName(d) + ' for ' + d.subject_name + '"' + (ticked.has(d.doc_id) ? ' checked' : '') + ' onchange="tickOne(this)">' +
+          '<div><div class="kind">' + kindName(d) + '</div><div class="to">To: ' + (d.subject_email || (TO_HQ.includes(d.doc_type) ? 'National Headquarters' : '<span style="color:#9B1C1C">No email on file</span>')) +
+          (d.cc_list ? '<br>Copies: ' + d.cc_list.split(' | ').join('; ') : '') + '</div><div class="doc-date">' + stageLine(d) + '</div></div>' + stageTag(d) +
+          openBtn(d, '<button class="mark-sent-btn" onclick="downloadLetter(\'' + d.doc_id + '\')">Download</button>') + '</div>').join('') +
+        (done.length ? '<div class="pkg-split">Already sent: ' + done.map(d => kindName(d) + ' (' + fmtDate(d.sent_date) + ')').join(', ') + '</div>' : '') + '</div>'; }).join('');
   showTicks();
 }
 function showTicks() {
   const all = document.querySelectorAll('.tick').length;
   document.getElementById('tick-count').textContent = ticked.size + ' of ' + all + ' ticked';
   document.getElementById('tick-all').checked = all > 0 && ticked.size === all;
+  document.querySelectorAll('.tick-pkg').forEach(b => { const t = [...b.closest('.pkg').querySelectorAll('.tick')], n = t.filter(x => x.checked).length; b.checked = n === t.length; b.indeterminate = n > 0 && n < t.length; });
   document.getElementById('record-sent').disabled = !ticked.size;
 }
-function tickOne(b) { b.checked ? ticked.add(b.value) : ticked.delete(b.value); showTicks(); }
-function tickAll(on) { document.querySelectorAll('.tick').forEach(b => { b.checked = on; on ? ticked.add(b.value) : ticked.delete(b.value); }); showTicks(); }
+function tickSet(boxes, on) { boxes.forEach(b => { b.checked = on; on ? ticked.add(b.value) : ticked.delete(b.value); }); showTicks(); }
+function tickOne(b) { tickSet([b], b.checked); }
+function tickPkg(b) { tickSet(b.closest('.pkg').querySelectorAll('.tick'), b.checked); }
+function tickAll(on) { tickSet(document.querySelectorAll('.tick'), on); }
 async function recordSent() {
   const date = document.getElementById('sent-date').value;
   if (!date) { toast('Enter the date these were sent.'); document.getElementById('sent-date').focus(); return; }
@@ -1340,7 +1418,7 @@ function fillFrame() {
   doc.body.innerHTML = safeLetter(letter.body).innerHTML; fillSignature(doc.body, d);
   letter.start = storedText(doc.body); setEditable();
 }
-function setEditable() { const b = frameBody(); if (b) { if (letter.editing) b.setAttribute('contenteditable', 'true'); else b.removeAttribute('contenteditable'); } }
+function setEditable() { const b = frameBody(); if (b) { if (letter.editing) b.setAttribute('contenteditable', 'true'), ['data-gramm', 'data-gramm_editor', 'data-enable-grammarly'].forEach(a => b.setAttribute(a, 'false')); else b.removeAttribute('contenteditable'); } }
 function edited() { return !!(letter && letter.body && letter.editing && storedText(frameBody()) !== letter.start); }
 
 function drawLetter(msg, isErr) {
@@ -1388,21 +1466,22 @@ function startEdit() { letter.editing = true; setEditable(); drawLetter(); }
 async function change(action, extra) {
   if (busy) return null;
   busy = true; document.querySelectorAll('#letter-view button').forEach(b => b.disabled = true); document.body.style.cursor = 'progress';
-  let doc = null, err = '';
-  try { doc = clean((await DST.call(action, Object.assign({ doc_id: letter.doc.doc_id, rev: letter.doc.rev || '0' }, extra))).doc); }
+  let doc = null, err = ''; driveNote = '';
+  try { const r = await DST.call(action, Object.assign({ doc_id: letter.doc.doc_id, rev: letter.doc.rev || '0' }, extra)); doc = clean(r.doc); driveNote = r.drive || ''; }
   catch (e) { err = e.message; if (e.code === 'DENIED') { showSignIn(e.message); } }
   busy = false; document.body.style.cursor = ''; document.querySelectorAll('#letter-view button').forEach(b => b.disabled = false);
   if (!letter) return null;
   if (doc) { letter.doc = doc; keepDoc(doc); showForRole(); } else drawLetter(err, true);
   return doc;
 }
+function say(done, folder) { toast(driveNote ? done + ' ' + folder : done, driveNote ? 9000 : 3000); }
 async function saveOpen() {
   const text = storedText(frameBody());
   if (text === letter.start) { toast('Nothing has changed.'); return true; }
   const wasApproved = letter.doc.doc_status === 'approved';
   if (!await change('saveLetter', { body: text })) return false;
   letter.body = text; letter.start = text; drawLetter(); fillFrame();
-  toast(wasApproved ? 'Saved. The approval was cancelled.' : 'Changes saved.'); return true;
+  say(wasApproved ? 'Saved. The approval was cancelled.' : 'Changes saved.', 'The old copy may still be in the case folder.'); return true;
 }
 async function submitOpen() { if (edited() && !await saveOpen()) return; if (await change('submitLetter')) { toast('Submitted for approval.'); finishLetter(); } }
 async function approveOpen() {
@@ -1412,13 +1491,13 @@ async function approveOpen() {
   }
   const extra = { note: box && box.dataset.for === 'approve' ? box.value : '' };
   if (edited()) extra.body = storedText(frameBody());
-  if (await change('approveLetter', extra)) { toast('Approved.'); ask(null); nextLetter(); }
+  if (await change('approveLetter', extra)) { say('Approved.', 'The letter isn\u2019t in the case folder yet. Open the case and choose File now.'); ask(null); nextLetter(); }
 }
 async function returnOpen() {
   const note = document.getElementById('ask-text').value.trim();
   if (!note) { toast('Say what needs to change.'); return; }
   if (edited()) { toast('Save or undo your changes to the letter first.', 5000); return; }
-  if (await change('returnLetter', { note })) { toast('Sent back.'); ask(null); nextLetter(); }
+  if (await change('returnLetter', { note })) { say('Sent back.', 'The old copy may still be in the case folder.'); ask(null); nextLetter(); }
 }
 function letterFile(d) {
   const w = plain(d.subject_name).replace(/[^A-Za-z0-9 \-]/g, '').trim().split(/\s+/), n = /-(\d+)$/.exec(d.doc_id);
@@ -1462,6 +1541,19 @@ function readPerson() {
 }
 function limitedRole() { const r = people.roles.find(x => x.name === editing.role); return !!r && !r.allStates; }
 function roleChanged() { readPerson(); document.getElementById('pf-states').style.display = limitedRole() ? '' : 'none'; }
+let peopleNote = null;
+async function checkDrive(btn) {
+  if (busy) return;
+  busy = true; btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    const r = await DST.call('checkDrive'), t = [];
+    if (r.given.length) t.push('Access given to ' + r.given.join(', ') + '.');
+    if (r.removed.length) t.push('Access removed from ' + r.removed.join(', ') + '.');
+    if (r.others.length) t.push('Also has access, but isn\u2019t on this list: ' + r.others.join(', ') + '. If that is a mistake, remove it in Google Drive.');
+    peopleNote = { bad: !!(r.problems.length || r.others.length), text: t.concat(r.problems).join(' ') || 'Google Drive matches this list.' };
+  } catch (e) { peopleNote = { bad: true, text: e.message }; }
+  busy = false; if (currentTab === 'people' && people) renderPeople();
+}
 function cancelPerson() { editing = null; renderPeople(); }
 async function savePerson() {
   if (busy) return;
@@ -1469,8 +1561,8 @@ async function savePerson() {
   const btn = document.getElementById('pf-save'), err = document.getElementById('pf-err');
   btn.disabled = true; btn.textContent = 'Saving…'; err.textContent = '';
   try {
-    await DST.call('savePerson', editing);
-    toast((editing.name || editing.email) + ' saved.'); editing = null;
+    const r = await DST.call('savePerson', editing);
+    toast((editing.name || editing.email) + ' saved.'); peopleNote = r.drive ? { bad: true, text: (editing.name || editing.email) + ' was saved in the app. ' + r.drive } : null; editing = null;
     await openPeople();
   } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Save'; }
   finally { busy = false; }
@@ -1488,8 +1580,9 @@ function renderPeople() {
     '<div class="person-err" id="pf-err" role="alert"></div>' +
     '<button class="save-note-btn" id="pf-save" onclick="savePerson()">Save</button> <button class="mark-sent-btn" style="padding:5px 12px" onclick="cancelPerson()">Cancel</button></div>';
   document.getElementById('cases-list').innerHTML = form +
-    (e ? '' : '<button class="save-note-btn" onclick="editPerson(-1)">+ Add person</button>') +
-    '<div class="person-help">Each email has one role. Turning access off takes effect right away and keeps the person\u2019s history.</div>' +
+    (e ? '' : '<button class="save-note-btn" onclick="editPerson(-1)">+ Add person</button> <button class="mark-sent-btn" style="padding:5px 12px" onclick="checkDrive(this)">Check Google Drive access</button>') +
+    (peopleNote && !e ? '<div class="doc-note" id="people-note" role="status"' + (peopleNote.bad ? '' : ' style="background:#EFF8EE;border-color:#8BC48A;color:#2D6B3A"') + '>' + esc(peopleNote.text) + '</div>' : '') +
+    '<div class="person-help">Each email has one role. Turning access off takes effect right away and keeps the person\u2019s history. The Regional Director, International President and Approved Staff can also open the case folders in Google Drive. Their Drive access follows this list.</div>' +
     '<table class="people-table"><thead><tr><th>Name</th><th>Role</th><th>States</th><th>Access</th><th></th></tr></thead><tbody>' +
     people.people.map((p, i) => '<tr class="' + (p.active ? '' : 'off') + '"><td><strong>' + esc(p.name) + '</strong>' + (p.you ? ' (you)' : '') + '<br>' + esc(p.email) + '</td><td>' + esc(p.role) + '</td><td>' +
       ((people.roles.find(r => r.name === p.role) || {}).allStates ? 'All' : esc(p.states.join(', ') || 'None')) + '</td><td>' + (p.active ? 'On' : 'Off') +

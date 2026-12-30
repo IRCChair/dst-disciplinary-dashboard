@@ -263,7 +263,9 @@ function calcLargestFine(form){
 }
 
 // ─── CC BLOCKS ────────────────────────────────────────────────────────────────
-function buildLetterCC(stateName,advisorName,advisorEmail,settings){
+// A collegiate chapter must have its primary advisor copied. The type is guessed from the name until someone picks it.
+function isCollegiate(form){return !form.noChapter&&form.subjectType!=="applicant"&&(form.chapterType?form.chapterType==="collegiate":!/alumnae/i.test(form.chapterName||""));}
+function buildLetterCC(stateName,advisorName,advisorEmail,settings,required){
   const coord=settings.coords[stateName];
   const lines=[
     settings.nat.vp+", National First Vice President",
@@ -272,7 +274,8 @@ function buildLetterCC(stateName,advisorName,advisorEmail,settings){
     settings.nat.ss+", National Scholarship and Standards",
   ];
   if(coord&&coord.name)lines.push(coord.name+", "+stateName+" State Coordinator");
-  if(advisorName)lines.push(advisorName+", Primary Advisor"+(advisorEmail?", "+advisorEmail:""));
+  if(advisorName)lines.push(advisorName+", Primary Advisor"+(advisorEmail?", "+advisorEmail:required?", [Primary Advisor email]":""));
+  else if(required)lines.push("[Primary Advisor name and email]");
   return lines;
 }
 
@@ -311,12 +314,12 @@ function letterheadHTML(settings){
     <p style="margin:0;">${settings.rd.title}</p>
     ${settings.rd.addr1?`<p style="margin:0;">${settings.rd.addr1}</p>`:""}
     ${settings.rd.city?`<p style="margin:0;">${settings.rd.city}, ${settings.rd.state} ${settings.rd.zip}</p>`:""}
-    <p style="margin:0 0 12pt;">${settings.rd.email||""}</p>
+    <p style="margin:0 0 12pt;">${settings.rd.email||"&nbsp;"}</p>
     <p style="font-weight:bold;margin:0;">${settings.rep.name||"[Regional Representative Name]"}</p>
     <p style="margin:0;">${settings.rep.title}</p>
     ${settings.rep.addr1?`<p style="margin:0;">${settings.rep.addr1}</p>`:""}
     ${settings.rep.city?`<p style="margin:0;">${settings.rep.city}, ${settings.rep.state} ${settings.rep.zip}</p>`:""}
-    <p style="margin:0 0 14pt;">${settings.rep.email||""}</p>`;
+    <p style="margin:0 0 14pt;">${settings.rep.email||"&nbsp;"}</p>`;
 }
 
 function memberAddressBlock(member){
@@ -324,7 +327,7 @@ function memberAddressBlock(member){
     <p style="font-weight:bold;margin:0;">${member.name||"[Member Name]"}</p>
     ${member.addr1?`<p style="margin:0;">${member.addr1}</p>`:""}
     ${member.city?`<p style="margin:0;">${member.city}, ${member.st} ${member.zip}</p>`:""}
-    <p style="margin:0 0 14pt;">${member.email||""}</p>`;
+    <p style="margin:0 0 14pt;">${member.email||"&nbsp;"}</p>`;
 }
 
 function closingHTML(settings,ccLines){
@@ -343,7 +346,7 @@ function paren(...x){const a=x.filter(Boolean);return a.length?" ("+a.join(", ")
 function buildCndLetterHTML(member,form,settings){
   const sk=form.subjectType==="chapter"?"ch":form.subjectType==="applicant"?"ap":"m";
   const selVios=VIO.filter(v=>form.selectedViolations.includes(v.c));
-  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings,isCollegiate(form));
   const vioHtml=selVios.length===0
     ?'<p style="color:#aaa;font-style:italic;">[No violations selected]</p>'
     :selVios.map(v=>`<p style="margin:0 0 4pt 0;">- <strong>${v.c}</strong> ${v.d}</p><p style="margin:0 0 10pt 28pt;font-style:italic;">- ${sanctionText(v,sk,form)}</p>`).join("");
@@ -358,7 +361,7 @@ function buildCndLetterHTML(member,form,settings){
 }
 
 function buildLiftLetterHTML(member,form,settings){
-  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings,isCollegiate(form));
   return letterheadHTML(settings)+memberAddressBlock(member)+
     `<p style="margin:0 0 14pt;">${fmtLD(form.letterDate)}</p>
     <p style="margin:0 0 12pt;">Dear Ms. ${getLastName(member.name)},</p>
@@ -369,7 +372,7 @@ function buildLiftLetterHTML(member,form,settings){
 function buildSanctionLetterHTML(member,form,settings){
   const sk=form.subjectType==="chapter"?"ch":form.subjectType==="applicant"?"ap":"m";
   const selVios=VIO.filter(v=>form.selectedViolations.includes(v.c));
-  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings,isCollegiate(form));
   const isChapter=form.subjectType==="chapter";
   const salutation=isChapter
     ?`Dear Ms. ${member.name||"[Chapter President]"} (${form.chapterNum||"[Chapter Number]"}, ${member.email||"[chapter email]"}),`
@@ -386,7 +389,7 @@ function buildSanctionLetterHTML(member,form,settings){
 }
 
 function buildProbationLetterHTML(member,form,settings){
-  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings);
+  const ccLines=buildLetterCC(form.stateName,form.advisorName,form.advisorEmail,settings,isCollegiate(form));
   const isChapter=form.subjectType==="chapter";
   const salutation=isChapter
     ?`Dear Ms. ${member.name||"[Chapter President]"}${paren(member.email)},`
@@ -475,15 +478,16 @@ function buildISRHTML(primaryMember,allBatchMembers,otherInvestigated,form,setti
 
   // Pre-compute to avoid nested template literals (Babel parsing limitation)
   const primaryLine='<p style="margin:0;">'+[primaryMember.name||"[Member Name]",primaryMember.num,primaryMember.email].filter(Boolean).join(", ")+"</p>";
-  const othersHeader=allOthers.length>0?'<p style="margin:8pt 0 2pt;font-weight:bold;">Other individuals investigated and recommended for sanction:</p>':"";
-  const othersLines=allOthers.map(m=>'<p style="margin:0;">&bull; '+[m.name,m.num,m.email].filter(Boolean).join(", ")+"</p>").join("");
-
-  const incidentBlocks=form.incidents&&form.incidents.length>0
-    ?form.incidents.map(inc=>{
-        const incName='<p style="font-weight:bold;margin:10pt 0 4pt;">'+(inc.name||"[Incident Name]")+":</p>";
-        return incName+primaryLine+othersHeader+othersLines;
+  const peopleLines=list=>primaryLine+(list.length?'<p style="margin:8pt 0 2pt;font-weight:bold;">Other individuals investigated and recommended for sanction:</p>':"")+
+    list.map(m=>'<p style="margin:0;">&bull; '+[m.name,m.num,m.email].filter(Boolean).join(", ")+"</p>").join("");
+  // Each incident lists only the people ticked for it. This person's ISR leaves out incidents they were not part of.
+  const all=form.incidents||[],mine=all.filter(inc=>!(inc.out||[]).includes(primaryMember.uid));
+  const incidentBlocks=mine.length
+    ?mine.map(inc=>{
+        const title=inc.name||(all.length>1?"[Incident Name]":"");
+        return(title?'<p style="font-weight:bold;margin:10pt 0 4pt;">'+title+":</p>":"")+peopleLines(allOthers.filter(m=>!(inc.out||[]).includes(m.uid)));
       }).join("")
-    :primaryLine+othersHeader+othersLines;
+    :peopleLines([]);
 
   const vioHTML=selVios.map(v=>{
     const r=rationale[v.c]||"[Rationale not entered]";
@@ -494,9 +498,9 @@ function buildISRHTML(primaryMember,allBatchMembers,otherInvestigated,form,setti
   }).join("");
 
   // Pre-compute chapter block to avoid nested template literals in return template
-  const chapterBlock=form.chapterName&&!form.noChapter
+  const chapterBlock=form.chapterName&&!form.noChapter&&sk!=="ap" // an applicant's chapter is not itself accused
     ?'<p style="margin:10pt 0 2pt;font-weight:bold;">Chapter considered being in violation:</p>'+
-     '<p style="margin:0;">'+form.chapterName+', '+(form.chapterNum||"")+"</p>"+
+     '<p style="margin:0;">'+[form.chapterName,form.chapterNum].filter(Boolean).join(', ')+"</p>"+
      '<p style="margin:0;">'+(form.chapterAddr||"")+"</p>"+
      '<p style="margin:0;">'+(form.chapterEmail||"")+"</p>"
     :"";
@@ -688,15 +692,20 @@ const getRoster=()=>idb("readonly",s=>s.get("v"));
 const setRoster=v=>idb("readwrite",s=>v?s.put(v,"v"):s.delete("v"));
 
 // ─── ALLEGATIONS REPORT BUILDER ───────────────────────────────────────────────
+// Status describes one person, so a chapter has none. An applicant's comes from the subject type.
+function allegStatus(form){
+  if(form.subjectType==="chapter"||form.subjectType==="applicant")return form.subjectType;
+  return form.allegSubjectStatus&&form.allegSubjectStatus!=="applicant"?form.allegSubjectStatus:"active_member";
+}
 function buildAllegationsHTML(form, settings) {
   // Pre-compute all variable content to avoid depth-3 template literal issues
 
   // Chapter / affiliation block
-  const isNoChapter = ["member_at_large","inactive_member","applicant"].includes(form.allegSubjectStatus);
+  const status = allegStatus(form), isNoChapter = ["member_at_large","inactive_member","applicant"].includes(status) && !(status === "applicant" && form.allegChapterName);
 
-  const chapterNameLine = form.allegChapterName
-    ? '<p style="margin:0 0 2pt;"><strong>Name of Chapter:</strong> ' + form.allegChapterName + (form.allegChapterNum ? ', Chapter #' + form.allegChapterNum : '') + '</p>'
-    : '<p style="margin:0 0 2pt;"><strong>Chapter Affiliation:</strong> ' + (form.allegSubjectStatus === 'member_at_large' ? 'Member-at-Large / No Current Chapter Affiliation' : form.allegSubjectStatus === 'inactive_member' ? 'Inactive Member / No Current Chapter Affiliation' : 'Applicant/Candidate/Pyramid — No Chapter Affiliation') + '</p>';
+  const chapterNameLine = !isNoChapter && form.allegChapterName
+    ? '<p style="margin:0 0 2pt;"><strong>' + (status === 'applicant' ? 'Chapter Applied To' : 'Name of Chapter') + ':</strong> ' + form.allegChapterName + (form.allegChapterNum ? ', Chapter #' + form.allegChapterNum : '') + '</p>'
+    : '<p style="margin:0 0 2pt;"><strong>Chapter Affiliation:</strong> ' + (status === 'chapter' || status === 'active_member' ? '[Chapter Name]' : status === 'member_at_large' ? 'Member-at-Large / No Current Chapter Affiliation' : status === 'inactive_member' ? 'Former Member / No Current Chapter Affiliation' : 'Applicant/Candidate/Pyramid — No Chapter Affiliation') + '</p>';
 
   const schoolLine = (!isNoChapter && form.allegSchool)
     ? '<p style="margin:0 0 2pt;">' + form.allegSchool + '</p>'
@@ -752,11 +761,11 @@ function buildAllegationsHTML(form, settings) {
   const ccBlock = ccLines.map(function(l) { return '<p style="margin:0;">' + l + '</p>'; }).join('');
 
   const subjectStatusLabel = {
-    'active_member': 'Active Member',
-    'inactive_member': 'Inactive Member',
+    'active_member': 'Current Member',
+    'inactive_member': 'Former Member',
     'applicant': 'Applicant / Candidate / Pyramid',
     'member_at_large': 'Member-at-Large',
-  }[form.allegSubjectStatus] || '[Status]';
+  }[status] || '[Status]';
 
   return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">\n' +
 '<head><meta charset="utf-8"><style>@page{size:letter;margin:1in}body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#111}' +
@@ -766,7 +775,7 @@ function buildAllegationsHTML(form, settings) {
 '<h2 style="margin-top:8pt;">REGIONAL DIRECTOR\'S ALLEGATION REPORT FORM</h2>' +
 '<p style="margin:10pt 0 4pt;"><strong>Date Allegation Received by Regional Director:</strong> ' + fmtED(form.letterDate) + '</p>' +
 '<h3>Chapter Affiliation Information</h3>' +
-'<p style="margin:0 0 2pt;"><strong>Subject Status:</strong> ' + subjectStatusLabel + '</p>' +
+(status === 'chapter' ? '' : '<p style="margin:0 0 2pt;"><strong>Subject Status:</strong> ' + subjectStatusLabel + '</p>') +
 chapterNameLine +
 schoolLine +
 addr1Line +
@@ -807,7 +816,7 @@ function AllegationsForm({form, upd, settings, allChapters, states}) {
   const LBL = {fontSize:10,fontWeight:600,color:"#888",textTransform:"uppercase",display:"block",marginBottom:3};
   const C = "#8B1A1A";
 
-  const isNoChapter = ["member_at_large","inactive_member","applicant"].includes(form.allegSubjectStatus);
+  const status = allegStatus(form), isNoChapter = ["member_at_large","inactive_member","applicant"].includes(status) && !(status === "applicant" && form.allegChapterName);
 
   // Chapter search state - inline results
   const [chapterSearch, setChapterSearch] = useState(form.allegChapterName || "");
@@ -892,26 +901,25 @@ function AllegationsForm({form, upd, settings, allChapters, states}) {
       {/* Subject status + chapter affiliation */}
       <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
         <div style={{fontWeight:600,fontSize:12,color:C,marginBottom:8}}>Chapter Affiliation</div>
-        <div style={{marginBottom:10}}>
+        {form.subjectType==="member"&&<div style={{marginBottom:10}}>
           <label style={LBL}>Subject Status</label>
-          <select style={{...FLD,fontSize:13}} value={form.allegSubjectStatus||"active_member"} onChange={e=>{
+          <select style={{...FLD,fontSize:13}} value={status} onChange={e=>{
             upd({allegSubjectStatus:e.target.value, allegChapterName:"", allegChapterNum:"", allegSchool:"", allegAddr1:"", allegCity:"", allegState:"", allegZip:""});
             setChapterSearch(""); setChapterResults([]);
           }}>
-            <option value="active_member">Active Member</option>
-            <option value="inactive_member">Inactive Member</option>
-            <option value="applicant">Applicant / Candidate / Pyramid</option>
+            <option value="active_member">Current Member</option>
+            <option value="inactive_member">Former Member</option>
             <option value="member_at_large">Member-at-Large</option>
           </select>
-        </div>
+        </div>}
 
-        {isNoChapter ? (
+        {isNoChapter && status!=="applicant" ? (
           <div style={{padding:"8px 12px",background:"#FDF0F0",borderRadius:6,fontSize:12,color:"#666"}}>
             No chapter affiliation for this status type. This will be noted on the form.
           </div>
         ) : (
           <div>
-            <label style={LBL}>Chapter</label>
+            <label style={LBL}>{status==="applicant"?"Chapter applied to (optional)":"Chapter"}</label>
             <input style={{...FLD,marginBottom:4,fontSize:13}} placeholder="Search by chapter name or number…" value={chapterSearch} onChange={e=>searchChapters(e.target.value)}/>
             {chapterResults.length > 0 && (
               <div style={{border:"1px solid #D0C8C8",borderRadius:6,marginBottom:8,overflow:"hidden"}}>
@@ -1240,7 +1248,7 @@ function EditablePreview({html,edited,stale,canKeep,onEdit,onReset,onKeep}){
         <span style={{color:stale?"#9B1C1C":"#7A5E00"}}>{stale?(canKeep?"The form changed after you edited this document, so your edited copy is out of date.":"This edited copy no longer contains this person's name. Rebuild it from the form."):"Edited by hand. Your changes will be saved with the letter."}</span>
         <span style={{whiteSpace:"nowrap"}}><button onClick={onReset} style={btn}>Rebuild from form</button>{stale&&canKeep&&<button onClick={onKeep} style={btn}>Keep my edits</button>}</span>
       </div>)}
-      <div ref={ref} className="docprev" contentEditable="true" suppressContentEditableWarning={true}
+      <div ref={ref} className="docprev" contentEditable="true" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" suppressContentEditableWarning={true}
         onInput={()=>{last.current=ref.current.innerHTML;onEdit(last.current);}}
         style={{fontFamily:"Arial,sans-serif",fontSize:"11pt",lineHeight:1.6,color:"#111",padding:"24px 28px",background:"#fff",border:"1px solid #E8E0E0",borderRadius:8,minHeight:380,outline:"none",boxShadow:"inset 0 1px 4px rgba(0,0,0,.04)"}}/>
     </div>
@@ -1334,9 +1342,9 @@ function App(){
     generalSummary:"",universityAction:"There was no University Action to report.",
     selectedViolations:[],vioSearch:"",
     sanctionType:"",sanctionOther:"",fineOverride:"",rehabPlan:"yes",paraphernalia:"shall_not",
-    incidents:[{name:"",members:[]}],
+    incidents:[{name:"",out:[]}],
     otherInvestigated:[],oi_name:"",oi_num:"",oi_email:"",
-    advisorName:"",advisorEmail:"",
+    advisorName:"",advisorEmail:"",chapterType:"",
     // Allegations Report fields
     allegSubjectStatus:"active_member",
     allegChapterName:"",allegChapterNum:"",allegSchool:"",allegAddr1:"",allegCity:"",allegState:"",allegZip:"",
@@ -1381,7 +1389,7 @@ function App(){
   const myStates=db?db.user.states:STATES;
   const chAddr=ch=>ch.addr1?[ch.addr1,[ch.city,[ch.st,ch.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", "):"";
   const chFields=ch=>ch.noName?{}:{chapterName:ch.name,chapterNum:ch.num||"",chapterAddr:chAddr(ch),chapterEmail:ch.email||""};
-  const advisorPatch=ch=>ch.adv?{advisorName:ch.adv,advisorEmail:ch.advEmail||""}:{};
+  const advisorPatch=ch=>({chapterType:"",...(ch.adv?{advisorName:ch.adv,advisorEmail:ch.advEmail||""}:{})});
 
   function searchMembers(q,isBatch=false){
     const key=isBatch?"batchSearch":"memberSearch";
@@ -1456,7 +1464,7 @@ function App(){
     if(linked&&db&&!db.user.can.prepare)b.push("A role that prepares letters. Yours is "+db.user.role+", which can view cases but not start them or prepare letters");
     if(isAllegationsDoc){
       if(!form.allegViolationSummary.trim())b.push("Allegation summary");
-      if(form.allegSubjectStatus==="active_member"&&!form.allegChapterName.trim())b.push("Chapter");
+      if(["chapter","active_member"].includes(allegStatus(form))&&!form.allegChapterName.trim())b.push("Chapter");
       if(linked&&!form.stateName)b.push("State");
       if(linked&&!isoDate(form.letterDate))b.push("Date allegation received");
     }else{
@@ -1482,22 +1490,27 @@ function App(){
     const f=formFor(d.m,form),chap=form.subjectType==="chapter";
     return{subject_name:chap?f.chapterName:d.m.name,subject_num:chap?f.chapterNum:d.m.num,chapter_name:f.chapterName};
   };
-  const subjectLabel=form.subjectType==="chapter"?"Chapter":{active_member:"Active Member",inactive_member:"Inactive Member",applicant:"Applicant",member_at_large:"Member-at-Large"}[form.allegSubjectStatus];
+  const subjectLabel={chapter:"Chapter",active_member:"Current Member",inactive_member:"Former Member",applicant:"Applicant",member_at_large:"Member-at-Large"}[allegStatus(form)];
 
+  // What was just saved, so the page doesn't warn about replacing the letter it saved a moment ago
+  const [savedText,setSavedText]=useState("");const textOf=list=>form.caseId+list.map(d=>d.kind+d.m.uid+d.body).join("|");
   const warnings=useMemo(()=>{
     const w=[];
     if(db&&form.caseId&&(!isAllegationsDoc||form.createdCaseId))docs.forEach(d=>{
       const x=docRecord(d),old=db.documents.find(o=>o.case_id===form.caseId&&o.doc_type===d.kind&&o.subject_name===x.subject_name&&o.subject_num===(x.subject_num||"")&&o.doc_status!=="sent");
       if(old&&old.doc_status==="approved")w.push(DOCS[d.kind].label+" for "+x.subject_name+" is already approved. Saving replaces it and cancels that approval.");
-      else if(old&&old.doc_status==="submitted")w.push(DOCS[d.kind].label+" for "+x.subject_name+" is already waiting for approval. Saving replaces it.");
+      else if(old&&old.doc_status==="submitted"&&savedText!==textOf(docs))w.push(DOCS[d.kind].label+" for "+x.subject_name+" is already waiting for approval. Saving replaces it.");
     });
-    docs.forEach(d=>{const p=placeholders(d.body);if(p.length)w.push((d.m.name?d.m.name+" — ":"")+DOCS[d.kind].label+": "+p.join(", ").slice(0,200));});
     if(session.reportLoaded&&isSanctionDoc&&session.caseId&&form.caseId&&session.caseId!==form.caseId)w.push("The loaded investigation report was uploaded for "+session.caseId+", not "+form.caseId+". Check the General Summary.");
     if(theCase&&["Passed to National","C&D Lifted","Dismissed","Referred to National"].includes(theCase.status))w.push(form.caseId+" is closed ("+theCase.status+").");
     const seen={};allMembers.forEach(m=>{const k=m.num||m.name.toLowerCase();if(k&&seen[k])w.push(m.name+" is listed twice.");seen[k]=1;});
     if(isSanctionDoc&&form.selectedViolations.some(c=>c==="8L"||c==="9H")&&form.subjectType==="member")w.push("8L/9H: the $5,000 fine is for a Member; a Non-Chapter Member is expelled. Check the fine and sanction type.");
+    if(isSanctionDoc&&kinds.includes("ISR")&&form.incidents.length>1)allMembers.forEach((m,i)=>{if(form.incidents.every(x=>(x.out||[]).includes(m.uid)))w.push((m.name||"Member "+(i+1))+" isn’t ticked for any incident.");});
+    if(isAllegationsDoc&&form.subjectType!=="applicant"&&form.allegChapterName.trim()&&!/alumnae/i.test(form.allegChapterName)&&!form.advisorName)w.push("No primary advisor is entered. A collegiate case needs one.");
     return w;
-  },[docs,session,theCase,db]);
+  },[docs,session,theCase,db,savedText]);
+  const needAdvisor=docs.some(d=>/\[Primary Advisor/.test(d.body)),collegiate=isCollegiate(form);
+  const stillBlank=useMemo(()=>docs.map(d=>{const p=placeholders(d.body);return p.length?(d.m.name?d.m.name+" — ":"")+DOCS[d.kind].label+": "+p.join(", ").slice(0,200):"";}).filter(Boolean),[docs]);
 
   const ready=blockers.length===0&&!busy;
 
@@ -1538,7 +1551,7 @@ function App(){
         setNotice({ok:true,text:(list.length>1?list.length+" documents":DOCS[list[0].kind].label)+(list.length>1?" were ":" was ")+next});
       }
     }catch(e){setBusy(false);setNotice({ok:false,text:e.message+" Nothing was saved."});return;}
-    setBusy(false);loadCases();
+    setSavedText(textOf(list));setBusy(false);loadCases();
   }
 
   function pickCase(id){
@@ -1549,7 +1562,7 @@ function App(){
       chapterName:c.chapter_name,chapterNum:c.chapter_num,chapterAddr:ch?chAddr(ch):"",chapterEmail:ch?ch.email||"":"",...(ch?advisorPatch(ch):{})});
     if(moved){setEdits({});setRationale({});}
   }
-  const clearPeople={memberSearch:"",searchResults:[],memberNum:"",memberName:"",memberAddr1:"",memberCity:"",memberSt:"",memberZip:"",memberEmail:"",sameAddress:true,memberSchoolAddr1:"",memberSchoolCity:"",memberSchoolSt:"",memberSchoolZip:"",chapterName:"",chapterNum:"",chapterAddr:"",chapterEmail:"",chapterSearch:"",batchMembers:[],activeBatch:0};
+  const clearPeople={memberSearch:"",searchResults:[],memberNum:"",memberName:"",memberAddr1:"",memberCity:"",memberSt:"",memberZip:"",memberEmail:"",sameAddress:true,memberSchoolAddr1:"",memberSchoolCity:"",memberSchoolSt:"",memberSchoolZip:"",chapterName:"",chapterNum:"",chapterAddr:"",chapterEmail:"",chapterType:"",chapterSearch:"",batchMembers:[],activeBatch:0};
   const priorCnd=db&&form.caseId?db.documents.filter(d=>d.case_id===form.caseId&&d.doc_type==="CandD"):[];
 
   const daysSince=useMemo(()=>settings.verified?Math.floor((new Date()-new Date(settings.verified))/86400000):999,[settings.verified]);
@@ -1559,9 +1572,10 @@ function App(){
     <div style={{marginTop:12}}>
       {notice&&<div style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:13,fontWeight:500,background:notice.ok?"#EFF8EE":"#FDE8E8",border:"1px solid "+(notice.ok?"#8BC48A":"#C00"),color:notice.ok?"#2D6B3A":"#9B1C1C"}}>{notice.text}</div>}
       {blockers.length>0&&<div data-t="blockers" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FDF0F0",border:"1px solid #D4AAAA",color:"#8B1A1A"}}><strong>Needed before you can save:</strong>{blockers.map((x,i)=><div key={i}>• {x}</div>)}</div>}
-      {warnings.length>0&&<div data-t="warnings" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FFF8E0",border:"1px solid #E8C84B",color:"#7A5E00"}}><strong>Check these (they won't stop you):</strong>{warnings.slice(0,12).map((x,i)=><div key={i}>• {x}</div>)}{warnings.length>12&&<div>…and {warnings.length-12} more</div>}</div>}
+      {stillBlank.length>0&&<div data-t="blanks" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FFF8E0",border:"1px solid #E8C84B",color:"#7A5E00"}}><strong>Still blank: please check before submitting.</strong> You can save now and fill these in later. Anything left blank shows in [brackets] on the document.{stillBlank.slice(0,12).map((x,i)=><div key={i}>• {x}</div>)}{stillBlank.length>12&&<div>…and {stillBlank.length-12} more</div>}</div>}
+      {warnings.length>0&&<div data-t="warnings" style={{marginBottom:8,padding:"8px 12px",borderRadius:8,fontSize:12,background:"#FFF8E0",border:"1px solid #E8C84B",color:"#7A5E00"}}><strong>Please check:</strong>{warnings.slice(0,12).map((x,i)=><div key={i}>• {x}</div>)}{warnings.length>12&&<div>…and {warnings.length-12} more</div>}</div>}
       {linked&&<div style={{display:"flex",gap:8}}>
-        <button data-t="submit" onClick={()=>save(true)} disabled={!ready} style={{flex:2,padding:13,background:ready?"#8B1A1A":"#ccc",color:"#fff",border:"none",borderRadius:8,fontSize:14,fontWeight:500,cursor:ready?"pointer":"not-allowed"}}>
+        <button data-t="submit" onClick={()=>save(true)} disabled={!ready||needAdvisor} title={needAdvisor?"Add the primary advisor first":""} style={{flex:2,padding:13,background:ready&&!needAdvisor?"#8B1A1A":"#ccc",color:"#fff",border:"none",borderRadius:8,fontSize:14,fontWeight:500,cursor:ready?"pointer":"not-allowed"}}>
           {busy?"Saving…":(isAllegationsDoc&&!form.createdCaseId?"Open case and submit":"Submit")+(docs.length>1?" "+docs.length+" documents":"")+" for approval"}</button>
         <button data-t="draft" onClick={()=>save(false)} disabled={!ready} style={{flex:1,padding:13,background:"#fff",color:ready?"#8B1A1A":"#999",border:"1px solid "+(ready?"#8B1A1A":"#ccc"),borderRadius:8,fontSize:14,cursor:ready?"pointer":"not-allowed"}}>
           {isAllegationsDoc&&!form.createdCaseId?"Open case, keep as draft":"Save as draft"}</button>
@@ -1840,14 +1854,18 @@ function App(){
             <textarea rows={3} style={{...FLD,resize:"vertical",lineHeight:1.5,fontSize:12}} value={form.universityAction} onChange={e=>upd({universityAction:e.target.value})} placeholder="Describe university action, or leave as default if none."/>
 
             {/* Incidents for ISR */}
-            <label style={{...LBL,marginTop:10}}>Incident Name(s) for ISR</label>
-            {form.incidents.map((inc,idx)=>(
-              <div key={idx} style={{display:"flex",gap:8,marginBottom:6}}>
-                <input style={{...FLD,flex:1}} placeholder={`e.g., Fighting Incident`} value={inc.name} onChange={e=>{const ni=[...form.incidents];ni[idx]={...ni[idx],name:e.target.value};upd({incidents:ni});}}/>
-                {form.incidents.length>1&&<button onClick={()=>upd({incidents:form.incidents.filter((_,i)=>i!==idx)})} style={{background:"none",border:"none",color:"#C00",cursor:"pointer",fontSize:16}}>×</button>}
-              </div>
-            ))}
-            <button onClick={()=>upd({incidents:[...form.incidents,{name:"",members:[]}]})} style={{background:"none",border:"1px dashed #D0C8C8",borderRadius:6,padding:"4px 12px",fontSize:11,cursor:"pointer",color:"#666"}}>+ Add Incident</button>
+            <label style={{...LBL,marginTop:10}}>Incidents for the ISR (optional)</label>
+            <div style={{fontSize:12,color:"#555",lineHeight:1.5,marginBottom:6}}>A short name for each incident, such as “Fighting Incident”. The ISR lists the people involved under it. If the case has no incident to name, leave this blank and no heading is printed.</div>
+            {form.incidents.map((inc,idx)=>{const people=[...allMembers,...form.otherInvestigated],out=inc.out||[],set=p=>upd({incidents:form.incidents.map((x,i)=>i===idx?{...x,...p}:x)});return(
+              <div key={idx} data-t="incident" style={{marginBottom:8}}>
+                <div style={{display:"flex",gap:8}}>
+                  <input style={{...FLD,flex:1}} aria-label={"Incident "+(idx+1)+" name"} placeholder="e.g., Fighting Incident" value={inc.name} onChange={e=>set({name:e.target.value})}/>
+                  {form.incidents.length>1&&<button aria-label={"Remove incident "+(idx+1)} onClick={()=>upd({incidents:form.incidents.filter((_,i)=>i!==idx)})} style={{background:"none",border:"none",color:"#C00",cursor:"pointer",fontSize:16}}>×</button>}
+                </div>
+                {people.length>1&&<div style={{fontSize:12,padding:"5px 2px",color:"#444"}}>Who was involved: {people.map((m,i)=>(
+                  <label key={m.uid} style={{display:"inline-block",marginRight:12}}><input type="checkbox" checked={!out.includes(m.uid)} onChange={e=>set({out:e.target.checked?out.filter(u=>u!==m.uid):[...out,m.uid]})}/> {m.name||"Member "+(i+1)}</label>))}</div>}
+              </div>);})}
+            <button onClick={()=>upd({incidents:[...form.incidents,{name:"",out:[]}]})} style={{background:"none",border:"1px dashed #D0C8C8",borderRadius:6,padding:"4px 12px",fontSize:11,cursor:"pointer",color:"#666"}}>+ Add Incident</button>
 
             {/* Others investigated */}
             <label style={{...LBL,marginTop:12}}>Others investigated, not in this batch (listed on the ISR)</label>
@@ -1877,7 +1895,9 @@ function App(){
           {/* Advisor */}
           {form.stateName&&(
           <div style={{background:"#fff",border:"1px solid #E8E0E0",borderRadius:10,padding:12,marginBottom:10}}>
-            <label style={{...LBL,fontSize:11,marginBottom:6}}>Primary Advisor — CC block</label>
+            <label style={{...LBL,fontSize:11,marginBottom:6}}>Primary Advisor — copied on the letter</label>
+            {!form.noChapter&&form.subjectType!=="applicant"&&<div role="radiogroup" aria-label="Chapter type" style={{fontSize:12,color:"#444",marginBottom:8}}>Chapter type: {[["collegiate","Collegiate"],["alumnae","Alumnae"]].map(([v,l])=><label key={v} style={{marginLeft:10}}><input type="radio" name="chtype" checked={collegiate===(v==="collegiate")} onChange={()=>upd({chapterType:v})}/> {l}</label>)}</div>}
+            {needAdvisor&&<div data-t="advisor" style={{marginBottom:8,padding:"8px 10px",borderRadius:6,fontSize:12,lineHeight:1.5,background:"#FDE8E8",border:"1px solid #C00",color:"#9B1C1C"}}><strong>Primary advisor needed.</strong> A collegiate case must copy the primary advisor. Enter the name and email below. You can save a draft without them, but you can’t submit it.</div>}
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
               <div><label style={LBL}>Name</label><input style={FLD} value={form.advisorName} onChange={e=>upd({advisorName:e.target.value})}/></div>
               <div><label style={LBL}>Email</label><input style={FLD} value={form.advisorEmail} onChange={e=>upd({advisorEmail:e.target.value})}/></div>
@@ -1934,7 +1954,7 @@ function App(){
           {!isAllegationsDoc&&form.stateName&&form.memberName&&(
             <div style={{borderBottom:"1px solid #E8E0E0",background:"#fff",display:"flex",alignItems:"center",overflowX:"auto",flexShrink:0}}>
               {tabs.map((t,i)=>(
-                <div key={t.key} onClick={()=>upd({activeBatch:i})} style={{padding:"10px 16px",fontSize:12,fontWeight:form.activeBatch===i?600:400,cursor:"pointer",color:form.activeBatch===i?C:"#555",borderBottom:form.activeBatch===i?`2px solid ${C}`:"2px solid transparent",whiteSpace:"nowrap",userSelect:"none"}}>
+                <div key={t.key} onClick={()=>upd({activeBatch:i})} style={{padding:"10px 16px",fontSize:13,fontWeight:700,cursor:"pointer",color:form.activeBatch===i?C:"#2B2B2B",borderBottom:form.activeBatch===i?`3px solid ${C}`:"3px solid transparent",whiteSpace:"nowrap",userSelect:"none"}}>
                   {t.label}
                 </div>
               ))}
