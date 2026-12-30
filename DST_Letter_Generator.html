@@ -337,7 +337,7 @@ function closingHTML(settings,ccLines){
     <p style="margin:0 0 16pt;">Delta Sigma Theta Sorority, Incorporated</p>
     <p style="margin:0;">cc:</p>
     ${ccLines.map(l=>`<p style="margin:0;">${l}</p>`).join("")}
-    <p style="margin:14pt 0 0;font-size:9pt;border-top:1pt solid #ccc;padding-top:4pt;">National Office: 1707 New Hampshire Avenue N.W., Washington, DC 20009 | (202) 986-2400</p>`;
+    <p style="margin:14pt 0 0;font-size:9pt;text-align:center;border-top:1pt solid #ccc;padding-top:4pt;">National Office: 1707 New Hampshire Avenue N.W., Washington, DC 20009 | (202) 986-2400</p>`;
 }
 
 function paren(...x){const a=x.filter(Boolean);return a.length?" ("+a.join(", ")+")":"";}
@@ -382,9 +382,9 @@ function buildSanctionLetterHTML(member,form,settings){
   return letterheadHTML(settings)+memberAddressBlock(member)+
     `<p style="margin:0 0 14pt;">${fmtLD(form.letterDate)}</p>
     <p style="margin:0 0 12pt;">${salutation}</p>
-    <p style="margin:0 0 10pt;">As of ${fmtED(form.letterDate)}, sufficient evidence has been found and evaluated, therefore, I am recommending ${subjectPhrase}. This correspondence serves as notification that the following recommendations have been submitted to the National President for action.</p>
+    <p style="margin:0 0 10pt;">As of ${fmtED(form.letterDate)}, sufficient evidence has been found and evaluated, therefore, I am recommending ${subjectPhrase}. This correspondence serves as notification that the following recommendations have been submitted to the International President for action.</p>
     ${vioHtml}
-    <p style="margin:0 0 10pt;">Pending final approval from the National President of the above referenced sanctions, you shall remain on cease and desist. Please contact me at ${settings.rd.email||"[Regional Director email]"} if additional clarification is required.</p>
+    <p style="margin:0 0 10pt;">Pending final approval from the International President of the above referenced sanctions, you shall remain on cease and desist. Please contact me at ${settings.rd.email||"[Regional Director email]"} if additional clarification is required.</p>
     `+closingHTML(settings,ccLines);
 }
 
@@ -400,7 +400,7 @@ function buildProbationLetterHTML(member,form,settings){
   return letterheadHTML(settings)+memberAddressBlock(member)+
     `<p style="margin:0 0 14pt;">${fmtLD(form.letterDate)}</p>
     <p style="margin:0 0 12pt;">${salutation}</p>
-    <p style="margin:0 0 10pt;">As of ${fmtLD(form.letterDate)}, sufficient evidence has been found and evaluated, therefore, ${subjectPhrase}. This correspondence serves as notification that the following recommendations have been submitted to the National President for action. The probationary period will extend through ${form.probationEndDate?fmtLD(form.probationEndDate):"[Probation End Date]"}. You will be contacted regarding the details of the probation, to include participation in rehabilitation DIDs. Pending final approval from the National President of the above-referenced probation, you shall remain on cease and desist. Please contact me at ${settings.rd.email||"[Regional Director email]"} if additional clarification is required.</p>
+    <p style="margin:0 0 10pt;">As of ${fmtLD(form.letterDate)}, sufficient evidence has been found and evaluated, therefore, ${subjectPhrase}. This correspondence serves as notification that the following recommendations have been submitted to the International President for action. The probationary period will extend through ${form.probationEndDate?fmtLD(form.probationEndDate):"[Probation End Date]"}. You will be contacted regarding the details of the probation, to include participation in rehabilitation DIDs. Pending final approval from the International President of the above-referenced probation, you shall remain on cease and desist. Please contact me at ${settings.rd.email||"[Regional Director email]"} if additional clarification is required.</p>
     `+closingHTML(settings,ccLines);
 }
 
@@ -462,9 +462,10 @@ ${vioHTML}
 <p style="margin:20pt 0 4pt;"><strong>Officer's Name:</strong> ${settings.rd.name||"[Regional Director Name]"} &nbsp;&nbsp; <strong>Title:</strong> Southern Regional Director &nbsp;&nbsp; <strong>Region:</strong> Southern</p>
 <p style="margin:0 0 4pt;"><strong>Signature:</strong></p>
 ${sigHtml("name")}
-<p style="margin:24pt 0 6pt;background:#ddd;padding:4pt 6pt;font-weight:bold;">ACTION OF NATIONAL PRESIDENT (Suspension/Expulsions ONLY)</p>
+<p style="margin:24pt 0 6pt;background:#ddd;padding:4pt 6pt;font-weight:bold;">ACTION OF INTERNATIONAL PRESIDENT (Suspension/Expulsions ONLY)</p>
 <p style="margin:4pt 0;">TBD</p>
-<p style="margin:4pt 0;"><strong>Name:</strong> _____________________________ &nbsp;&nbsp; <strong>Signature:</strong> _____________________________ &nbsp;&nbsp; <strong>Date:</strong> _____________</p>
+<p style="margin:4pt 0;"><strong>Name:</strong> ________________________________________</p>
+<p style="margin:8pt 0 4pt;"><strong>Signature:</strong> ______________________________ &nbsp;&nbsp; <strong>Date:</strong> _____________</p>
 <p style="margin:14pt 0 2pt;font-weight:bold;">cc:</p>
 ${ccLines.map(l=>`<p style="margin:0;">${l}</p>`).join("")}
 </body></html>`;
@@ -476,18 +477,16 @@ function buildISRHTML(primaryMember,allBatchMembers,otherInvestigated,form,setti
   const others=allBatchMembers.filter(m=>m.uid!==primaryMember.uid);
   const allOthers=[...others,...(otherInvestigated||[])];
 
-  // Pre-compute to avoid nested template literals (Babel parsing limitation)
-  const primaryLine='<p style="margin:0;">'+[primaryMember.name||"[Member Name]",primaryMember.num,primaryMember.email].filter(Boolean).join(", ")+"</p>";
-  const peopleLines=list=>primaryLine+(list.length?'<p style="margin:8pt 0 2pt;font-weight:bold;">Other individuals investigated and recommended for sanction:</p>':"")+
-    list.map(m=>'<p style="margin:0;">&bull; '+[m.name,m.num,m.email].filter(Boolean).join(", ")+"</p>").join("");
-  // Each incident lists only the people ticked for it. This person's ISR leaves out incidents they were not part of.
+  // Each incident is named, then lists the other people ticked for it, or N/A. This person's ISR leaves out incidents they were not part of.
+  const othersBlock=list=>'<p style="margin:4pt 0 2pt;font-weight:bold;">Others involved:</p>'+
+    (list.length?list.map(m=>'<p style="margin:0;">&bull; '+[m.name,m.num,m.email].filter(Boolean).join(", ")+"</p>").join(""):'<p style="margin:0;">N/A</p>');
   const all=form.incidents||[],mine=all.filter(inc=>!(inc.out||[]).includes(primaryMember.uid));
   const incidentBlocks=mine.length
     ?mine.map(inc=>{
-        const title=inc.name||(all.length>1?"[Incident Name]":"");
-        return(title?'<p style="font-weight:bold;margin:10pt 0 4pt;">'+title+":</p>":"")+peopleLines(allOthers.filter(m=>!(inc.out||[]).includes(m.uid)));
+        const title=(inc.name||"").trim().replace(/\s*incident\s*:?$/i,"")||(all.length>1?"[Incident Name]":"");
+        return(title?'<p style="margin:10pt 0 2pt;"><strong>Incident:</strong> '+title+"</p>":"")+othersBlock(allOthers.filter(m=>!(inc.out||[]).includes(m.uid)));
       }).join("")
-    :peopleLines([]);
+    :othersBlock([]);
 
   const vioHTML=selVios.map(v=>{
     const r=rationale[v.c]||"[Rationale not entered]";
@@ -520,7 +519,6 @@ h2{font-size:13pt;text-align:center;margin:0 0 4pt}h3{font-size:11pt;margin:14pt
 <p style="margin:4pt 0;"><strong>Region:</strong> Southern</p>
 <p style="margin:10pt 0 2pt;"><strong>Investigation Began:</strong> ${form.investigationBegan?fmtLD(form.investigationBegan):"[Date]"}</p>
 <p style="margin:0 0 10pt;"><strong>Investigation Concluded:</strong> ${form.investigationEnded?fmtLD(form.investigationEnded):"[Date]"}</p>
-<h3>Individual(s) Considered Being in Violation:</h3>
 ${incidentBlocks}
 ${chapterBlock}
 <h3>Results of Investigation:</h3>
@@ -582,9 +580,14 @@ function wrapForWord(html,title){
 }
 
 // Word only keeps page margins when the text sits in a named section, and otherwise may open the file in Web Layout, which shows none.
+// The address line at the end of a letter becomes a real page footer. Word needs it parked in a table off the page.
 function wordPage(html) {
-  return html.replace('@page{size:letter;margin:1in}', '@page{size:letter;margin:1in}@page WordSection1{size:8.5in 11in;margin:1in}div.WordSection1{page:WordSection1}').replace('</head>', '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->' + '</head>')
-    .replace(/<body>([\s\S]*)<\/body>/, (x, t) => '<body><div class="WordSection1">' + t + '</div></body>');
+  let foot = '';
+  html = html.replace(/<p\b[^>]*>\s*(National Office:(?:(?!<\/p>)[\s\S])*)<\/p>/g, (x, t) => { foot = t; return ''; });
+  if (foot) foot = '<table border="0" cellspacing="0" cellpadding="0" style="margin-left:9in"><tr><td><div style="mso-element:footer" id="f1"><p style="margin:0;text-align:center;font-size:9pt;border-top:1pt solid #ccc;padding-top:4pt">' + foot + '</p></div></td></tr></table>';
+  return html.replace('@page{size:letter;margin:1in}', '@page{size:letter;margin:1in}@page WordSection1{size:8.5in 11in;margin:1in;mso-footer-margin:.5in' + (foot ? ';mso-footer:f1' : '') + '}div.WordSection1{page:WordSection1}')
+    .replace('</head>', '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--></head>')
+    .replace(/<body>([\s\S]*)<\/body>/, (x, t) => '<body><div class="WordSection1">' + t + foot + '</div></body>');
 }
 function downloadWord(html,filename){
   const b=new Blob(["\ufeff",wordPage(html)],{type:"application/msword"});
@@ -807,7 +810,7 @@ teamBlock +
 sigHtml('name') +
 '<p style="margin:0;">' + (settings.rd.name || '[Regional Director Name]') + '</p>' +
 '<p style="margin:0 0 14pt;">Southern Regional Director, Delta Sigma Theta Sorority, Incorporated</p>' +
-'<p style="margin:0 0 10pt;font-size:10pt;">This form is being utilized to expedite information regarding allegations. Based on the findings from the official investigation, you may be recommended for probation, suspension or expulsion. Findings may also dictate that your actions do not warrant any additional actions. If you are found to be in violation of the Sorority\'s Code of Conduct, you will receive a Disciplinary Action Form. The Disciplinary Action Form will serve as your next level of notification. Suspensions and expulsions must be approved by the National President.</p>' +
+'<p style="margin:0 0 10pt;font-size:10pt;">This form is being utilized to expedite information regarding allegations. Based on the findings from the official investigation, you may be recommended for probation, suspension or expulsion. Findings may also dictate that your actions do not warrant any additional actions. If you are found to be in violation of the Sorority\'s Code of Conduct, you will receive a Disciplinary Action Form. The Disciplinary Action Form will serve as your next level of notification. Suspensions and expulsions must be approved by the International President.</p>' +
 '<p style="margin:0 0 10pt;font-size:10pt;font-weight:bold;">THE REGIONAL DIRECTOR MUST IMMEDIATELY SUBMIT THIS FORM TO MEMBERSHIP DEPARTMENT AT NATIONAL HEADQUARTERS, TO BE RECEIVED WITHIN FIVE (5) DAYS AFTER INITIAL ACTION TAKEN</p>' +
 '<p style="margin:0 0 14pt;font-size:10pt;font-style:italic;">(After reported allegations; when instructing to "cease and desist activity" AND prior to scheduling the investigation, etc.)</p>' +
 '<p style="margin:0 0 4pt;font-weight:bold;">CC:</p>' +
